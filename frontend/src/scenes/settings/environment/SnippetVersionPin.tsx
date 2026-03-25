@@ -2,11 +2,18 @@ import { useActions, useValues } from 'kea'
 
 import { LemonButton, LemonInput } from '@posthog/lemon-ui'
 
+import { RestrictionScope, useRestrictedArea } from 'lib/components/RestrictedArea'
+import { TeamMembershipLevel } from 'lib/constants'
+
 import { snippetVersionPinLogic } from './snippetVersionPinLogic'
 
 export function SnippetVersionPin(): JSX.Element {
     const { versionPinResponse, versionPinResponseLoading, localPin } = useValues(snippetVersionPinLogic)
     const { saveVersionPin, setLocalPin } = useActions(snippetVersionPinLogic)
+    const restrictedReason = useRestrictedArea({
+        scope: RestrictionScope.Project,
+        minimumAccessLevel: TeamMembershipLevel.Admin,
+    })
 
     const savedPin = versionPinResponse?.snippet_version_pin ?? ''
     const resolvedVersion = versionPinResponse?.resolved_version
@@ -20,13 +27,14 @@ export function SnippetVersionPin(): JSX.Element {
                     value={localPin}
                     onChange={setLocalPin}
                     placeholder="1 (default)"
-                    disabled={versionPinResponseLoading}
+                    disabled={versionPinResponseLoading || !!restrictedReason}
                 />
                 <LemonButton
                     type="primary"
                     onClick={() => saveVersionPin({ pin: localPin || null })}
                     disabled={!hasChanged || versionPinResponseLoading}
                     loading={versionPinResponseLoading}
+                    disabledReason={restrictedReason}
                 >
                     Save
                 </LemonButton>

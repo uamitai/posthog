@@ -21,7 +21,7 @@ class SnippetVersionPinSerializer(serializers.Serializer):
 
 
 class SnippetViewSet(TeamAndOrgViewSetMixin, GenericViewSet):
-    scope_object = "INTERNAL"
+    scope_object = "project"
 
     @action(methods=["GET"], detail=False, url_path="resolve")
     def resolve(self, request: Request, *args, **kwargs):
@@ -33,7 +33,7 @@ class SnippetViewSet(TeamAndOrgViewSetMixin, GenericViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        resolved = resolve_version(pin)
+        resolved = resolve_version(pin, strict=True)
         if resolved is None:
             return Response(
                 {"error": "Version not found"},
@@ -67,7 +67,7 @@ class SnippetViewSet(TeamAndOrgViewSetMixin, GenericViewSet):
         # Validate the pin resolves to something real
         resolved = None
         if pin is not None:
-            resolved = resolve_version(pin)
+            resolved = resolve_version(pin, strict=True)
             if resolved is None:
                 return Response(
                     {"error": "Version not found"},

@@ -419,7 +419,7 @@ def sync_manifest_from_s3() -> VersionManifest:
     return manifest
 
 
-def resolve_version(requested_version: Optional[str]) -> Optional[str]:
+def resolve_version(requested_version: Optional[str], *, strict: bool = False) -> Optional[str]:
     """
     Resolve a requested version to a concrete version string.
 
@@ -427,6 +427,12 @@ def resolve_version(requested_version: Optional[str]) -> Optional[str]:
     - "1.358.0" -> exact version (verified against known versions)
     - "1" -> latest 1.x.x via pointers
     - "1.358" -> latest 1.358.x via pointers
+
+    When strict=False (default, used at serve time), unknown versions fall back
+    by walking up the version tree (e.g. "1.99999" -> "1" pointer).
+
+    When strict=True (used at save time), only direct pointer matches and known
+    exact versions are accepted — no fallback walk.
 
     Returns None if the version can't be resolved or isn't known.
     """
@@ -448,6 +454,9 @@ def resolve_version(requested_version: Optional[str]) -> Optional[str]:
     # Exact version lookup
     if requested_version in manifest.versions:
         return requested_version
+
+    if strict:
+        return None
 
     # Fallback: walk up from exact -> minor -> major pointer.
     # Handles cases like a yanked exact version or removed minor series.
