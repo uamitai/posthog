@@ -150,7 +150,11 @@ impl TeamLimits {
         counters.retain(|_key, counter| counter.load(Ordering::Acquire) > 0);
         let evicted = before - counters.len();
         if evicted > 0 {
-            tracing::debug!(evicted, remaining = counters.len(), "evicted idle team counters");
+            tracing::debug!(
+                evicted,
+                remaining = counters.len(),
+                "evicted idle team counters"
+            );
         }
         evicted
     }
@@ -367,7 +371,9 @@ mod tests {
         assert_eq!(tl.current_count(2, "API"), 1);
 
         // Team 1 can still be re-acquired (new entry will be created).
-        let _p3 = tl.try_acquire(1, "API").expect("should succeed after eviction");
+        let _p3 = tl
+            .try_acquire(1, "API")
+            .expect("should succeed after eviction");
         assert_eq!(tl.current_count(1, "API"), 1);
     }
 }

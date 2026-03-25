@@ -297,4 +297,3 @@ fn test_estimate_cost_response_default_method() {
     let json = serde_json::to_value(&resp).unwrap();
     assert_eq!(json["method"], "default");
 }
-
