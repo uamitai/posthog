@@ -43,9 +43,10 @@ class TestRunTrial:
 
         mock_up.return_value = True
         mock_down.return_value = True
-        # Pre-migration schema and post-rollback schema match
-        schema_snapshot = [("test", "id", "UInt64")]
-        mock_schema.return_value = schema_snapshot
+        # 3 calls: pre-migration, post-UP (must differ), post-rollback (must match pre)
+        pre_schema = [("test", "id", "UInt64")]
+        post_up_schema = [("test", "id", "UInt64"), ("test", "foo", "String")]
+        mock_schema.side_effect = [pre_schema, post_up_schema, pre_schema]
 
         migration = _make_migration()
 
@@ -92,8 +93,9 @@ class TestRunTrial:
 
         mock_up.return_value = True
         mock_down.return_value = False
-        schema_snapshot = [("test", "id", "UInt64")]
-        mock_schema.return_value = schema_snapshot
+        pre_schema = [("test", "id", "UInt64")]
+        post_up_schema = [("test", "id", "UInt64"), ("test", "foo", "String")]
+        mock_schema.side_effect = [pre_schema, post_up_schema]
 
         migration = _make_migration()
 
@@ -116,10 +118,11 @@ class TestRunTrial:
         mock_up.return_value = True
         mock_down.return_value = True
 
-        # Schema changes between calls: pre-migration differs from post-rollback
+        # 3 calls: pre, post-UP (different), post-rollback (still different from pre)
         pre_schema = [("test", "id", "UInt64")]
-        post_schema = [("test", "id", "UInt64"), ("test", "foo", "String")]
-        mock_schema.side_effect = [pre_schema, post_schema]
+        post_up_schema = [("test", "id", "UInt64"), ("test", "foo", "String")]
+        post_down_schema = [("test", "id", "UInt64"), ("test", "foo", "String")]
+        mock_schema.side_effect = [pre_schema, post_up_schema, post_down_schema]
 
         migration = _make_migration()
 
@@ -136,13 +139,14 @@ class TestRunTrial:
     @patch("posthog.clickhouse.migrations.trial._query_schema")
     @patch("posthog.clickhouse.migrations.runner.run_migration_down")
     @patch("posthog.clickhouse.migrations.runner.run_migration_up")
-    def test_trial_captures_schema_before(self, mock_up, mock_down, mock_schema):
+    def test_trial_captures_schema_three_times(self, mock_up, mock_down, mock_schema):
         from posthog.clickhouse.migrations.trial import run_trial
 
         mock_up.return_value = True
         mock_down.return_value = True
-        schema_snapshot = [("test", "id", "UInt64")]
-        mock_schema.return_value = schema_snapshot
+        pre_schema = [("test", "id", "UInt64")]
+        post_up_schema = [("test", "id", "UInt64"), ("test", "foo", "String")]
+        mock_schema.side_effect = [pre_schema, post_up_schema, pre_schema]
 
         migration = _make_migration()
         cluster = MagicMock()
@@ -155,5 +159,27 @@ class TestRunTrial:
             migration_name="0001_initial",
         )
 
-        # _query_schema should be called at least twice: before up and after down
-        assert mock_schema.call_count >= 2
+        # _query_schema called 3 times: before UP, after UP, after DOWN
+        assert mock_schema.call_count == 3
+
+    @patch("posthog.clickhouse.migrations.trial._query_schema")
+    @patch("posthog.clickhouse.migrations.runner.run_migration_up")
+    def test_trial_fails_if_up_is_noop(self, mock_up, mock_schema):
+        from posthog.clickhouse.migrations.trial import run_trial
+
+        mock_up.return_value = True
+        # Schema unchanged after UP — migration is a no-op
+        schema_snapshot = [("test", "id", "UInt64")]
+        mock_schema.side_effect = [schema_snapshot, schema_snapshot]
+
+        migration = _make_migration()
+
+        result = run_trial(
+            cluster=MagicMock(),
+            migration=migration,
+            database="test_db",
+            migration_number=1,
+            migration_name="0001_initial",
+        )
+
+        assert result is False

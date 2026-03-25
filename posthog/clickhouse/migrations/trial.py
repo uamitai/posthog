@@ -62,7 +62,22 @@ def run_trial(
         logger.error("Trial %s: UP failed", migration_name)
         return False
 
-    # 3. Run down
+    # 3. Verify schema changed after UP (RFC: "verify columns exist via system.columns")
+    post_up_schema = _query_schema(cluster, database)
+    if post_up_schema == pre_schema:
+        logger.error(
+            "Trial %s: schema unchanged after UP — migration may be a no-op",
+            migration_name,
+        )
+        return False
+    logger.info(
+        "Trial %s: schema changed after UP (pre=%d cols, post=%d cols)",
+        migration_name,
+        len(pre_schema),
+        len(post_up_schema),
+    )
+
+    # 4. Run down
     logger.info("Trial %s: running DOWN...", migration_name)
     down_ok = run_migration_down(
         cluster=cluster,
@@ -75,7 +90,7 @@ def run_trial(
         logger.error("Trial %s: DOWN failed", migration_name)
         return False
 
-    # 4. Capture post-rollback schema and compare
+    # 5. Capture post-rollback schema and compare
     post_schema = _query_schema(cluster, database)
 
     if pre_schema != post_schema:

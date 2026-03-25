@@ -125,13 +125,13 @@ Show pending migrations without executing them.
 python manage.py ch_migrate plan
 ```
 
-### `apply`
+### `up`
 
 Apply pending migrations in order. Automatically checks for active mutations
 on target tables before applying (use `--skip-mutation-check` to bypass).
 
 ```bash
-python manage.py ch_migrate apply [--upto N] [--skip-mutation-check] [--force]
+python manage.py ch_migrate up [--upto N] [--skip-mutation-check] [--force]
 ```
 
 - `--upto N` -- apply migrations up to number N (inclusive)
