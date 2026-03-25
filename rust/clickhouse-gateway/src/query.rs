@@ -375,3 +375,219 @@ async fn execute_clickhouse_query(
         bytes_read,
     })
 }
+
+// --- /estimate-cost endpoint ---
+
+#[derive(Deserialize, Debug)]
+pub struct EstimateCostRequest {
+    pub sql: String,
+    #[serde(default = "default_workload")]
+    pub workload: String,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct EstimateCostResponse {
+    pub slot_weight: f64,
+    pub estimated_rows: u64,
+    pub uses_index: bool,
+    pub method: crate::scheduling::CostMethod,
+}
+
+/// POST /estimate-cost — returns the estimated cost of a query without executing it.
+///
+/// Uses the same EXPLAIN-based or heuristic logic as the /query path, but skips
+/// execution, caching, circuit breakers, and team limits. Useful for callers that
+/// want to preview how expensive a query would be before committing to it.
+pub async fn handle_estimate_cost(
+    State(state): State<AppState>,
+    Json(req): Json<EstimateCostRequest>,
+) -> Result<Json<EstimateCostResponse>, GatewayError> {
+    let workload =
+        Workload::from_str_value(&req.workload).map_err(GatewayError::InvalidWorkload)?;
+
+    let host = state.router.route(&workload);
+
+    let cost = state
+        .scheduler
+        .estimate_cost(&state.http_client, host, &req.sql, workload.as_str())
+        .await;
+
+    Ok(Json(EstimateCostResponse {
+        slot_weight: cost.slot_weight,
+        estimated_rows: cost.estimated_rows,
+        uses_index: cost.uses_index,
+        method: cost.method,
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::Body;
+    use axum::http::{Request, StatusCode};
+    use axum::routing::post;
+    use axum::Router;
+    use tower::ServiceExt;
+
+    use crate::config::test_config;
+    use crate::state::AppState;
+
+    fn test_app() -> Router {
+        let state = AppState::new(test_config());
+        Router::new()
+            .route("/estimate-cost", post(handle_estimate_cost))
+            .with_state(state)
+    }
+
+    #[tokio::test]
+    async fn test_estimate_cost_simple_select() {
+        let app = test_app();
+        let body = serde_json::json!({
+            "sql": "SELECT 1",
+            "workload": "OFFLINE"
+        });
+
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/estimate-cost")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_vec(&body).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(resp.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(resp.into_body(), 1024 * 1024)
+            .await
+            .unwrap();
+        let result: EstimateCostResponse = serde_json::from_slice(&body).unwrap();
+        assert_eq!(result.slot_weight, 0.1); // SELECT 1 is trivial
+        assert_eq!(result.method, crate::scheduling::CostMethod::Heuristic);
+    }
+
+    #[tokio::test]
+    async fn test_estimate_cost_complex_query() {
+        let app = test_app();
+        let body = serde_json::json!({
+            "sql": "SELECT count() FROM events JOIN persons ON events.person_id = persons.id GROUP BY person_id",
+            "workload": "OFFLINE"
+        });
+
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/estimate-cost")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_vec(&body).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(resp.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(resp.into_body(), 1024 * 1024)
+            .await
+            .unwrap();
+        let result: EstimateCostResponse = serde_json::from_slice(&body).unwrap();
+        // JOIN + no WHERE + GROUP BY = 1.0 + 1.5 + 3.0 + 0.5 = 6.0
+        assert!((result.slot_weight - 6.0).abs() < 0.01);
+        assert!(!result.uses_index);
+    }
+
+    #[tokio::test]
+    async fn test_estimate_cost_defaults_workload() {
+        let app = test_app();
+        // Omit workload — should default to "DEFAULT"
+        let body = serde_json::json!({ "sql": "DESCRIBE TABLE events" });
+
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/estimate-cost")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_vec(&body).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(resp.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(resp.into_body(), 1024 * 1024)
+            .await
+            .unwrap();
+        let result: EstimateCostResponse = serde_json::from_slice(&body).unwrap();
+        assert_eq!(result.slot_weight, 0.1); // DESCRIBE is cheap
+    }
+
+    #[tokio::test]
+    async fn test_estimate_cost_invalid_workload() {
+        let app = test_app();
+        let body = serde_json::json!({
+            "sql": "SELECT 1",
+            "workload": "INVALID_WORKLOAD"
+        });
+
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/estimate-cost")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_vec(&body).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn test_estimate_cost_missing_sql() {
+        let app = test_app();
+        let body = serde_json::json!({ "workload": "ONLINE" });
+
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/estimate-cost")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_vec(&body).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        // Missing required field → 422 (Axum JSON rejection)
+        assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    }
+
+    #[test]
+    fn test_estimate_cost_request_deserialization() {
+        let json = r#"{"sql": "SELECT 1"}"#;
+        let req: EstimateCostRequest = serde_json::from_str(json).unwrap();
+        assert_eq!(req.sql, "SELECT 1");
+        assert_eq!(req.workload, "DEFAULT"); // default
+    }
+
+    #[test]
+    fn test_estimate_cost_response_serialization() {
+        let resp = EstimateCostResponse {
+            slot_weight: 1.5,
+            estimated_rows: 8192,
+            uses_index: true,
+            method: crate::scheduling::CostMethod::Explain,
+        };
+        let json = serde_json::to_value(&resp).unwrap();
+        assert_eq!(json["slot_weight"], 1.5);
+        assert_eq!(json["estimated_rows"], 8192);
+        assert_eq!(json["uses_index"], true);
+        assert_eq!(json["method"], "explain");
+    }
+}

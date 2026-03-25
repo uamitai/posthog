@@ -11,7 +11,7 @@ use tracing_subscriber::{EnvFilter, Layer};
 
 use clickhouse_gateway::auth::require_bearer_token;
 use clickhouse_gateway::config::Config;
-use clickhouse_gateway::query::handle_query;
+use clickhouse_gateway::query::{handle_estimate_cost, handle_query};
 use clickhouse_gateway::state::AppState;
 
 common_alloc::used!();
@@ -71,12 +71,22 @@ async fn main() {
         config.service_token.clone()
     };
 
+    // Clone token for estimate-cost middleware (each move closure needs its own copy)
+    let estimate_cost_token = service_token.clone();
+
     // Main API router
     let app = Router::new()
         .route(
             "/query",
             post(handle_query).layer(axum::middleware::from_fn(move |req, next| {
                 let token = service_token.clone();
+                async move { require_bearer_token(req, next, &token).await }
+            })),
+        )
+        .route(
+            "/estimate-cost",
+            post(handle_estimate_cost).layer(axum::middleware::from_fn(move |req, next| {
+                let token = estimate_cost_token.clone();
                 async move { require_bearer_token(req, next, &token).await }
             })),
         )

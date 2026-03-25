@@ -227,3 +227,74 @@ fn test_workload_parsing() {
     );
     assert!(Workload::from_str_value("UNKNOWN").is_err());
 }
+
+// -- EstimateCostRequest / EstimateCostResponse integration tests --
+
+use clickhouse_gateway::query::{EstimateCostRequest, EstimateCostResponse};
+
+#[test]
+fn test_parse_estimate_cost_request_minimal() {
+    let json = serde_json::json!({
+        "sql": "SELECT count() FROM events WHERE team_id = 42"
+    });
+    let req: EstimateCostRequest = serde_json::from_value(json).unwrap();
+    assert_eq!(req.sql, "SELECT count() FROM events WHERE team_id = 42");
+    assert_eq!(req.workload, "DEFAULT");
+}
+
+#[test]
+fn test_parse_estimate_cost_request_with_workload() {
+    let json = serde_json::json!({
+        "sql": "SELECT count() FROM events",
+        "workload": "ONLINE"
+    });
+    let req: EstimateCostRequest = serde_json::from_value(json).unwrap();
+    assert_eq!(req.workload, "ONLINE");
+}
+
+#[test]
+fn test_estimate_cost_response_serialization_snake_case() {
+    use clickhouse_gateway::scheduling::CostMethod;
+
+    let resp = EstimateCostResponse {
+        slot_weight: 1.5,
+        estimated_rows: 81920,
+        uses_index: true,
+        method: CostMethod::Explain,
+    };
+    let json = serde_json::to_value(&resp).unwrap();
+    assert_eq!(json["slot_weight"], 1.5);
+    assert_eq!(json["estimated_rows"], 81920);
+    assert_eq!(json["uses_index"], true);
+    assert_eq!(json["method"], "explain");
+}
+
+#[test]
+fn test_estimate_cost_response_heuristic_method() {
+    use clickhouse_gateway::scheduling::CostMethod;
+
+    let resp = EstimateCostResponse {
+        slot_weight: 4.5,
+        estimated_rows: 0,
+        uses_index: false,
+        method: CostMethod::Heuristic,
+    };
+    let json = serde_json::to_value(&resp).unwrap();
+    assert_eq!(json["method"], "heuristic");
+    assert_eq!(json["uses_index"], false);
+}
+
+#[test]
+fn test_estimate_cost_response_default_method() {
+    use clickhouse_gateway::scheduling::CostMethod;
+
+    let resp = EstimateCostResponse {
+        slot_weight: 1.0,
+        estimated_rows: 0,
+        uses_index: false,
+        method: CostMethod::Default,
+    };
+    let json = serde_json::to_value(&resp).unwrap();
+    assert_eq!(json["method"], "default");
+}
+

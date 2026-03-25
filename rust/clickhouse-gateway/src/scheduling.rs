@@ -1,10 +1,10 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tracing::warn;
 
 use crate::config::Config;
 
 /// Estimated cost of a query, used for scheduling decisions.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct QueryCost {
     /// Relative weight from 0.1 (trivial) to 10.0 (very heavy).
     pub slot_weight: f64,
@@ -17,7 +17,8 @@ pub struct QueryCost {
 }
 
 /// How the cost estimate was produced.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum CostMethod {
     /// Ran EXPLAIN PLAN against ClickHouse.
     Explain,
