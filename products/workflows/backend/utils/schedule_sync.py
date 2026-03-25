@@ -22,7 +22,8 @@ def sync_schedule(hog_flow: HogFlow, team_id: int) -> None:
         HogFlowScheduledRun.objects.filter(hog_flow=hog_flow, status=HogFlowScheduledRun.Status.PENDING).delete()
 
         schedule_config = hog_flow.schedule_config
-        if not schedule_config or hog_flow.status != HogFlow.State.ACTIVE:
+        trigger_type = (hog_flow.trigger or {}).get("type")
+        if not schedule_config or hog_flow.status != HogFlow.State.ACTIVE or trigger_type != "batch":
             return
 
         rrule_str = schedule_config.get("rrule")

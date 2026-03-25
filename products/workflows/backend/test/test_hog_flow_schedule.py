@@ -17,8 +17,15 @@ BATCH_TRIGGER = {
     "filters": {"properties": [{"key": "$browser", "type": "person", "value": ["Chrome"], "operator": "exact"}]},
 }
 
+EVENT_TRIGGER = {
+    "type": "event",
+    "filters": {
+        "events": [{"id": "$pageview", "name": "$pageview", "type": "events", "order": 0}],
+    },
+}
 
-def _make_workflow_payload(workflow_status="draft", schedule_config=None):
+
+def _make_workflow_payload(workflow_status="draft", schedule_config=None, trigger_config=None):
     payload = {
         "name": "Test Batch Workflow",
         "status": workflow_status,
@@ -27,7 +34,7 @@ def _make_workflow_payload(workflow_status="draft", schedule_config=None):
                 "id": "trigger_node",
                 "name": "trigger",
                 "type": "trigger",
-                "config": BATCH_TRIGGER,
+                "config": trigger_config or BATCH_TRIGGER,
             }
         ],
     }
@@ -356,3 +363,43 @@ class TestHogFlowScheduleAPI(APIBaseTest):
         hog_flow = HogFlow.objects.get(id=workflow["id"])
         assert hog_flow.schedule_config is not None
         assert hog_flow.schedule_config["timezone"] == "US/Eastern"
+
+    def test_schedule_config_cleared_for_non_batch_trigger(self):
+        schedule_config = {
+            "rrule": "FREQ=WEEKLY;INTERVAL=1;BYDAY=MO",
+            "starts_at": "2030-01-01T09:00:00.000Z",
+        }
+        payload = _make_workflow_payload(
+            workflow_status="active",
+            schedule_config=schedule_config,
+            trigger_config=EVENT_TRIGGER,
+        )
+        response = self.client.post(f"/api/projects/{self.team.id}/hog_flows", payload)
+        assert response.status_code == status.HTTP_201_CREATED
+
+        hog_flow = HogFlow.objects.get(id=response.json()["id"])
+        assert hog_flow.schedule_config is None
+        assert HogFlowScheduledRun.objects.filter(hog_flow=hog_flow, status="pending").count() == 0
+
+    def test_switching_from_batch_to_event_trigger_clears_schedule_and_pending_run(self):
+        schedule_config = {
+            "rrule": "FREQ=WEEKLY;INTERVAL=1;BYDAY=MO",
+            "starts_at": "2030-01-01T09:00:00.000Z",
+        }
+        workflow = self._create_batch_workflow(schedule_config=schedule_config)
+        hog_flow = HogFlow.objects.get(id=workflow["id"])
+        assert hog_flow.schedule_config is not None
+        assert HogFlowScheduledRun.objects.filter(hog_flow=hog_flow, status="pending").count() == 1
+
+        # Switch to event trigger
+        payload = _make_workflow_payload(
+            workflow_status="active",
+            schedule_config=schedule_config,
+            trigger_config=EVENT_TRIGGER,
+        )
+        response = self.client.patch(f"/api/projects/{self.team.id}/hog_flows/{workflow['id']}", payload)
+        assert response.status_code == status.HTTP_200_OK
+
+        hog_flow.refresh_from_db()
+        assert hog_flow.schedule_config is None
+        assert HogFlowScheduledRun.objects.filter(hog_flow=hog_flow, status="pending").count() == 0

@@ -328,8 +328,14 @@ class HogFlowSerializer(HogFlowMinimalSerializer):
             if "bytecode" not in data["conversion"]:
                 data["conversion"]["bytecode"] = []
 
-        # Validate schedule_config if present and not a draft
+        # Silently clear schedule_config for trigger types that don't support scheduling
+        SCHEDULABLE_TRIGGER_TYPES = {"batch"}
         schedule_config = data.get("schedule_config")
+        if schedule_config and data["trigger"].get("type") not in SCHEDULABLE_TRIGGER_TYPES:
+            data["schedule_config"] = None
+            schedule_config = None
+
+        # Validate schedule_config if present and not a draft
         if schedule_config and not self.context.get("is_draft"):
             rrule_str = schedule_config.get("rrule")
             if not rrule_str:
