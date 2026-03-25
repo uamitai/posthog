@@ -74,6 +74,11 @@ RUN ARCH=$(dpkg --print-architecture) && \
 # --- Changes occasionally: npm global packages ---
 RUN npm install -g @anthropic-ai/claude-code
 
+# --- Rarely changes: GeoIP database (pre-decompressed, read directly at runtime) ---
+RUN mkdir -p /share && \
+    curl -L "https://mmdbcdn.posthog.net/" --http1.1 --fail --retry 3 --retry-max-time 60 | \
+    brotli --decompress --output=/share/GeoLite2-City.mmdb
+
 # --- Static config ---
 RUN echo 'export PATH="/cache/python/bin:/usr/local/cargo/bin:$PATH"' > /etc/profile.d/sandbox.sh
 RUN printf 'set -g default-terminal "xterm-256color"\nset -g extended-keys on\nset -as terminal-features "xterm*:extkeys"\nset -g allow-passthrough on\n' > /etc/tmux.conf

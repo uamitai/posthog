@@ -293,9 +293,13 @@ def fetch_rust_crates() -> None:
     run(["cargo", "fetch"], cwd=str(WORKSPACE / "rust"))
 
 
-def download_geoip() -> None:
-    info("Downloading GeoIP database...")
-    run(["bin/download-mmdb"])
+def install_geoip() -> None:
+    """Symlink the GeoIP database from the Docker image into the worktree."""
+    mmdb = WORKSPACE / "share/GeoLite2-City.mmdb"
+    if mmdb.exists() or mmdb.is_symlink():
+        return
+    mmdb.parent.mkdir(parents=True, exist_ok=True)
+    mmdb.symlink_to("/share/GeoLite2-City.mmdb")
 
 
 def ensure_demo_data() -> None:
@@ -463,15 +467,16 @@ def user_phase() -> None:
 
     apply_overlays()
 
-    # Run independent dependency steps in parallel.
+    install_geoip()
+    ensure_demo_data()
+    create_kafka_topics()
+
+    # Run heavy dependency installs in parallel.
     with ThreadPoolExecutor() as pool:
         futures = {
             pool.submit(install_python_deps): "python deps",
             pool.submit(install_node_deps): "node deps",
             pool.submit(fetch_rust_crates): "rust crates",
-            pool.submit(download_geoip): "geoip",
-            pool.submit(ensure_demo_data): "demo data",
-            pool.submit(create_kafka_topics): "kafka topics",
         }
         for future in as_completed(futures):
             name = futures[future]
