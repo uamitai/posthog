@@ -30,6 +30,16 @@ else
     echo "🐧 Linux detected, binding to Docker bridge gateway: $HOST_BIND"
 fi
 
+# In the sandbox, run migrations before starting the server so we pay only
+# one Django cold start instead of spawning separate migration processes.
+if [[ "${POSTHOG_SANDBOX:-}" = "1" ]]; then
+    echo "==> Running migrations (sandbox)..."
+    python manage.py migrate --noinput
+    python manage.py apply_persons_migrations --database=persons_db_writer --ensure-database
+    python manage.py migrate_clickhouse
+    echo "==> Migrations complete, starting server..."
+fi
+
 python ${DEBUG:+ -m debugpy --listen 127.0.0.1:5678} -m granian \
     --interface asgi \
     posthog.asgi:application \

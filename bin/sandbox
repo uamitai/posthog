@@ -407,8 +407,10 @@ def wait_for_health(
             return False
         prev_restart_count = restart_count
 
-        # Show last entrypoint step as status
-        logs = run(["docker", "logs", "--tail=3", container], check=False, capture=True)
+        # Show last entrypoint step as status.
+        # Use a larger tail because mprocs TUI output can push ==> lines
+        # out of a small window once the process manager starts.
+        logs = run(["docker", "logs", "--tail=50", container], check=False, capture=True)
         status = ""
         for line in (logs.stdout or "").splitlines():
             if "==>" in line:

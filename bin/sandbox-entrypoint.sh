@@ -101,6 +101,11 @@ cd /workspace
 echo "==> Applying sandbox script overlays..."
 cp /usr/local/share/sandbox/bin/wait-for-docker    bin/wait-for-docker
 cp /usr/local/share/sandbox/bin/mprocs.yaml        bin/mprocs.yaml
+# Disable standalone migration procs — in the sandbox, start-backend runs
+# migrations inline to avoid multiple Django cold starts.
+sed -i '/^    migrate-postgres:$/,/^    [^ ]/{s/^        capability: core_infra/        capability: core_infra\n        autostart: false/}' bin/mprocs.yaml
+sed -i '/^    migrate-clickhouse:$/,/^    [^ ]/{s/^        capability: core_infra/        capability: core_infra\n        autostart: false/}' bin/mprocs.yaml
+sed -i '/^    migrate-persons-db:$/,/^    [^ ]/{s/^        ready_pattern:/        autostart: false\n        ready_pattern:/}' bin/mprocs.yaml
 cp /usr/local/share/sandbox/bin/start-backend      bin/start-backend
 cp /usr/local/share/sandbox/bin/start-rust-service bin/start-rust-service
 cp /usr/local/share/sandbox/posthog/management/commands/sandbox_migrate.py posthog/management/commands/sandbox_migrate.py
@@ -130,9 +135,6 @@ echo "==> Installing Node dependencies..."
 # needs a working git for git-based dependencies (e.g. uWebSockets.js).
 git init -q /tmp/sandbox-git
 GIT_DIR=/tmp/sandbox-git CI=1 pnpm install --no-frozen-lockfile
-
-echo "==> Running database migrations..."
-python manage.py sandbox_migrate
 
 echo "==> Downloading GeoIP database..."
 bin/download-mmdb
@@ -174,27 +176,25 @@ if [ ! -f .posthog/.generated/mprocs.yaml ] || ! grep -q "^_posthog:" .posthog/.
 fi
 hogli dev:generate 2>/dev/null || true
 
-# Register IntelliJ IDEA backend for JetBrains Gateway.
-# Java ignores $HOME and reads /etc/passwd, so we pass -Duser.home to ensure
-# registration lands where the SSH user (sandbox) can find it.
+# Register IntelliJ IDEA backend in the background — doesn't block mprocs.
 if [ -x /opt/idea/bin/remote-dev-server.sh ]; then
-    echo "==> Registering IntelliJ IDEA for Gateway..."
-    export JAVA_TOOL_OPTIONS="-Duser.home=$HOME"
-    if ! REMOTE_DEV_NON_INTERACTIVE=1 /opt/idea/bin/remote-dev-server.sh registerBackendLocationForGateway; then
-        echo "ERROR: IntelliJ backend registration failed (exit $?). Gateway may not detect the IDE."
-    fi
-    if ! find "$HOME/.local/share/JetBrains" -name "python*" -print -quit 2>/dev/null | grep -q .; then
-        echo "==> Installing Python plugin..."
-        if ! REMOTE_DEV_NON_INTERACTIVE=1 /opt/idea/bin/remote-dev-server.sh installPlugins PythonCore Pythonid intellij.python.dap.plugin com.intellij.python.django; then
-            echo "ERROR: Plugin installation failed (exit $?). Install manually via Gateway."
+    (
+        export JAVA_TOOL_OPTIONS="-Duser.home=$HOME"
+        echo "==> Registering IntelliJ IDEA for Gateway (background)..."
+        if ! REMOTE_DEV_NON_INTERACTIVE=1 /opt/idea/bin/remote-dev-server.sh registerBackendLocationForGateway; then
+            echo "ERROR: IntelliJ backend registration failed (exit $?). Gateway may not detect the IDE."
         fi
-    fi
-    unset JAVA_TOOL_OPTIONS
-    # Configure the Python SDK so IntelliJ can find the interpreter
-    IDEA_CONFIG_DIR="$HOME/.config/JetBrains/IntelliJIdea2025.3"
-    mkdir -p "$IDEA_CONFIG_DIR/options"
-    if [ ! -f "$IDEA_CONFIG_DIR/options/jdk.table.xml" ]; then
-        cat > "$IDEA_CONFIG_DIR/options/jdk.table.xml" << 'JDKEOF'
+        if ! find "$HOME/.local/share/JetBrains" -name "python*" -print -quit 2>/dev/null | grep -q .; then
+            echo "==> Installing Python plugin..."
+            if ! REMOTE_DEV_NON_INTERACTIVE=1 /opt/idea/bin/remote-dev-server.sh installPlugins PythonCore Pythonid intellij.python.dap.plugin com.intellij.python.django; then
+                echo "ERROR: Plugin installation failed (exit $?). Install manually via Gateway."
+            fi
+        fi
+        # Configure the Python SDK so IntelliJ can find the interpreter
+        IDEA_CONFIG_DIR="$HOME/.config/JetBrains/IntelliJIdea2025.3"
+        mkdir -p "$IDEA_CONFIG_DIR/options"
+        if [ ! -f "$IDEA_CONFIG_DIR/options/jdk.table.xml" ]; then
+            cat > "$IDEA_CONFIG_DIR/options/jdk.table.xml" << 'JDKEOF'
 <application>
   <component name="ProjectJdkTable">
     <jdk version="2">
@@ -214,10 +214,10 @@ if [ -x /opt/idea/bin/remote-dev-server.sh ]; then
   </component>
 </application>
 JDKEOF
-    fi
-    # Point IntelliJ at our committed posthog.iml (not its auto-generated workspace.iml)
-    if [ ! -f /workspace/.idea/modules.xml ]; then
-        cat > /workspace/.idea/modules.xml << 'MODEOF'
+        fi
+        # Point IntelliJ at our committed posthog.iml (not its auto-generated workspace.iml)
+        if [ ! -f /workspace/.idea/modules.xml ]; then
+            cat > /workspace/.idea/modules.xml << 'MODEOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="ProjectModuleManager">
@@ -227,10 +227,10 @@ JDKEOF
   </component>
 </project>
 MODEOF
-    fi
-    # Set the project SDK so IntelliJ doesn't prompt "unable to find JDK"
-    if [ ! -f /workspace/.idea/misc.xml ]; then
-        cat > /workspace/.idea/misc.xml << 'MISCEOF'
+        fi
+        # Set the project SDK so IntelliJ doesn't prompt "unable to find JDK"
+        if [ ! -f /workspace/.idea/misc.xml ]; then
+            cat > /workspace/.idea/misc.xml << 'MISCEOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="ProjectRootManager" version="2" project-jdk-name="Python 3.12 (sandbox)" project-jdk-type="Python SDK" />
@@ -239,8 +239,9 @@ MODEOF
   </component>
 </project>
 MISCEOF
-    fi
-    echo "==> IntelliJ IDEA backend ready"
+        fi
+        echo "==> IntelliJ IDEA backend ready"
+    ) &
 fi
 
 echo "==> Starting PostHog via mprocs in tmux..."
