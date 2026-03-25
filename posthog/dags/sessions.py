@@ -17,6 +17,8 @@ from dagster import (
     define_asset_job,
 )
 
+from posthog.schema import ProductKey
+
 from posthog.clickhouse.client import sync_execute
 from posthog.clickhouse.client.connection import (
     ClickHouseUser,
@@ -26,7 +28,7 @@ from posthog.clickhouse.client.connection import (
     get_kwargs_for_client,
 )
 from posthog.clickhouse.cluster import get_cluster
-from posthog.clickhouse.query_tagging import tags_context
+from posthog.clickhouse.query_tagging import Feature, tag_queries, tags_context
 from posthog.cloud_utils import is_cloud
 from posthog.dags.common.common import JobOwners, dagster_tags
 from posthog.git import get_git_commit_short
@@ -468,6 +470,7 @@ def _do_experimental_backfill(
     context: AssetExecutionContext,
     config: ExperimentalSessionsBackfillConfig,
 ):
+    tag_queries(product=ProductKey.WEB_ANALYTICS, feature=Feature.QUERY)
     where_clause = get_partition_where_clause(context, timestamp_field=timestamp_field)
 
     partition_range = context.partition_key_range
