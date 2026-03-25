@@ -79,10 +79,10 @@ if [ "$RUN_CLICKHOUSE" = "1" ] && [ "$RUN_POSTGRES" = "1" ]; then
             echo "SKIP_CH_MIGRATE=1, skipping new-style ClickHouse migrations."
         else
             echo "Running new-style ClickHouse migrations..."
-            python manage.py ch_migrate up
+            python manage.py ch_migrate apply
             CH_NEW_STATUS=$?
             if [ $CH_NEW_STATUS -ne 0 ]; then
-                echo "Error in ch_migrate up, setting error status."
+                echo "Error in ch_migrate apply, setting error status."
                 echo "1" > $CLICKHOUSE_STATUS
                 exit $CH_NEW_STATUS
             fi
@@ -97,7 +97,7 @@ if [ "$RUN_CLICKHOUSE" = "1" ] && [ "$RUN_POSTGRES" = "1" ]; then
         echo "SKIP_CH_MIGRATE=1, skipping new-style ClickHouse migrations."
     else
         echo "Running new-style ClickHouse migrations..."
-        python manage.py ch_migrate up || { echo "Error in ch_migrate up, exiting."; exit 1; }
+        python manage.py ch_migrate apply || { echo "Error in ch_migrate apply, exiting."; exit 1; }
     fi
 fi
 
