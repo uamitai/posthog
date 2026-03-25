@@ -150,7 +150,9 @@ class OAuthApplication(AbstractApplication):
 
     # DCR (Dynamic Client Registration) fields - RFC 7591
     is_dcr_client: models.BooleanField = models.BooleanField(
-        default=False, help_text="True if this client was registered via Dynamic Client Registration"
+        default=False,
+        verbose_name="Is DCR client",
+        help_text="True if this client was registered via Dynamic Client Registration",
     )
     dcr_client_id_issued_at: models.DateTimeField = models.DateTimeField(
         null=True, blank=True, help_text="When the client_id was issued (for DCR clients)"
@@ -172,6 +174,27 @@ class OAuthApplication(AbstractApplication):
         choices=[(brand.value, brand.value) for brand in OAuthApplicationAuthBrand],
         default=OAuthApplicationAuthBrand.POSTHOG.value,
         help_text="Branding to use on authentication pages",
+    )
+
+    # CIMD (Client ID Metadata Document) fields — draft-ietf-oauth-client-id-metadata-document-00
+    is_cimd_client: models.BooleanField = models.BooleanField(
+        default=False,
+        verbose_name="Is CIMD client",
+        help_text="True if this client was registered via Client ID Metadata Document (CIMD)",
+    )
+    cimd_metadata_url: models.URLField = models.URLField(
+        max_length=2048,
+        null=True,
+        blank=True,
+        unique=True,
+        db_index=True,
+        help_text="The URL used as client_id for CIMD clients. Must match the client_id in the metadata document.",
+    )
+    cimd_metadata_last_fetched: models.DateTimeField = models.DateTimeField(
+        null=True, blank=True, help_text="When the CIMD metadata was last successfully fetched"
+    )
+    logo_uri: models.URLField = models.URLField(
+        max_length=2048, null=True, blank=True, help_text="URL to the client's logo image"
     )
 
 
