@@ -74,6 +74,7 @@ import { HumanFriendlyComparisonPeriodsSetting } from './environment/HumanFriend
 import { GithubIntegration, LinearIntegration } from './environment/Integrations'
 import { IPAllowListInfo } from './environment/IPAllowListInfo'
 import { IPCapture } from './environment/IPCapture'
+import { JsSnippetVersionPin } from './environment/JsSnippetVersionPin'
 import { LogsCaptureSettings, LogsJsonParseSettings, LogsRetentionSettings } from './environment/LogsCaptureSettings'
 import { ManagedReverseProxy } from './environment/ManagedReverseProxy'
 import { MarketingAnalyticsSettingsWrapper } from './environment/MarketingAnalyticsSettingsWrapper'
@@ -94,7 +95,6 @@ import {
     ReplayNetworkHeadersPayloads,
 } from './environment/SessionRecordingSettings'
 import { SlackIntegration } from './environment/SlackIntegration'
-import { SnippetVersionPin } from './environment/SnippetVersionPin'
 import { SurveyDefaultAppearance, SurveyEnableToggle } from './environment/SurveySettings'
 import { TeamAccessControl } from './environment/TeamAccessControl'
 import { TeamDangerZone } from './environment/TeamDangerZone'
@@ -203,7 +203,7 @@ export const SETTINGS_MAP: SettingSection[] = [
                 ],
             },
             {
-                id: 'snippet-version',
+                id: 'js-snippet-version',
                 title: (
                     <>
                         Snippet version{' '}
@@ -213,8 +213,8 @@ export const SETTINGS_MAP: SettingSection[] = [
                     </>
                 ),
                 description: 'Pin the snippet to a specific version of posthog-js. Defaults to the latest v1 release.',
-                flag: ['SNIPPET_VERSIONING'],
-                component: <SnippetVersionPin />,
+                flag: ['JS_SNIPPET_VERSIONING'],
+                component: <JsSnippetVersionPin />,
                 keywords: ['version', 'pin', 'snippet', 'sdk', 'posthog-js'],
             },
             {

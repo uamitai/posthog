@@ -7,8 +7,8 @@ from django.test import override_settings
 
 from rest_framework import status
 
-import posthog.models.snippet_versioning as sv
-from posthog.models.snippet_versioning import REDIS_POINTER_MAP_KEY
+import posthog.models.js_snippet_versioning as sv
+from posthog.models.js_snippet_versioning import REDIS_POINTER_MAP_KEY
 
 
 def _make_manifest(versions: list[str], pointers: dict[str, str]) -> dict:
@@ -25,7 +25,7 @@ MANIFEST = _make_manifest(
 )
 
 
-class TestSnippetResolveAPI(APIBaseTest):
+class TestJsSnippetResolveAPI(APIBaseTest):
     def setUp(self):
         super().setUp()
         _reset_caches()
@@ -38,35 +38,35 @@ class TestSnippetResolveAPI(APIBaseTest):
 
     @override_settings(POSTHOG_JS_S3_BUCKET="test-bucket")
     def test_resolve_requires_pin_param(self):
-        response = self.client.get(f"/api/projects/{self.team.id}/snippet/resolve/")
+        response = self.client.get(f"/api/projects/{self.team.id}/js-snippet/resolve/")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.json()["error"] == "pin query parameter is required"
 
     @override_settings(POSTHOG_JS_S3_BUCKET="test-bucket")
     def test_resolve_with_exact_pin(self):
-        response = self.client.get(f"/api/projects/{self.team.id}/snippet/resolve/?pin=1.358.0")
+        response = self.client.get(f"/api/projects/{self.team.id}/js-snippet/resolve/?pin=1.358.0")
         assert response.status_code == status.HTTP_200_OK
         assert response.json()["resolved"] == "1.358.0"
 
     @override_settings(POSTHOG_JS_S3_BUCKET="test-bucket")
     def test_resolve_with_unknown_exact_version(self):
-        response = self.client.get(f"/api/projects/{self.team.id}/snippet/resolve/?pin=99.99.99")
+        response = self.client.get(f"/api/projects/{self.team.id}/js-snippet/resolve/?pin=99.99.99")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
     @override_settings(POSTHOG_JS_S3_BUCKET="test-bucket")
     def test_resolve_with_minor_pin(self):
-        response = self.client.get(f"/api/projects/{self.team.id}/snippet/resolve/?pin=1.358")
+        response = self.client.get(f"/api/projects/{self.team.id}/js-snippet/resolve/?pin=1.358")
         assert response.status_code == status.HTTP_200_OK
         assert response.json()["resolved"] == "1.358.0"
 
     @override_settings(POSTHOG_JS_S3_BUCKET="test-bucket")
     def test_resolve_with_major_pin(self):
-        response = self.client.get(f"/api/projects/{self.team.id}/snippet/resolve/?pin=1")
+        response = self.client.get(f"/api/projects/{self.team.id}/js-snippet/resolve/?pin=1")
         assert response.status_code == status.HTTP_200_OK
         assert response.json()["resolved"] == "1.359.0"
 
 
-class TestSnippetVersionAPI(APIBaseTest):
+class TestJsSnippetVersionAPI(APIBaseTest):
     def setUp(self):
         super().setUp()
         _reset_caches()
@@ -79,65 +79,63 @@ class TestSnippetVersionAPI(APIBaseTest):
 
     @override_settings(POSTHOG_JS_S3_BUCKET="test-bucket")
     def test_get_version_returns_current_state(self):
-        response = self.client.get(f"/api/projects/{self.team.id}/snippet/version/")
+        response = self.client.get(f"/api/projects/{self.team.id}/js-snippet/version/")
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
-        assert data["snippet_version_pin"] is None
+        assert data["requested_version"] is None
         assert data["resolved_version"] == "1.359.0"
 
     @override_settings(POSTHOG_JS_S3_BUCKET="test-bucket")
     def test_patch_version_updates_pin(self):
-        from posthog.models.team.snippet_config import TeamSnippetConfig
+        from posthog.models.team.js_snippet_config import TeamJsSnippetConfig
 
         response = self.client.patch(
-            f"/api/projects/{self.team.id}/snippet/version/",
-            {"snippet_version_pin": "1.358.0"},
+            f"/api/projects/{self.team.id}/js-snippet/version/",
+            {"js_snippet_version": "1.358.0"},
             content_type="application/json",
         )
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
-        assert data["snippet_version_pin"] == "1.358.0"
+        assert data["requested_version"] == "1.358.0"
         assert data["resolved_version"] == "1.358.0"
 
-        db_config = TeamSnippetConfig.objects.get(team=self.team)
-        assert db_config.snippet_version_pin == "1.358.0"
+        db_config = TeamJsSnippetConfig.objects.get(team=self.team)
+        assert db_config.js_snippet_version == "1.358.0"
 
     @override_settings(POSTHOG_JS_S3_BUCKET="test-bucket")
     def test_patch_empty_string_clears_pin(self):
-        # First set a pin
         self.client.patch(
-            f"/api/projects/{self.team.id}/snippet/version/",
-            {"snippet_version_pin": "1.358.0"},
+            f"/api/projects/{self.team.id}/js-snippet/version/",
+            {"js_snippet_version": "1.358.0"},
             content_type="application/json",
         )
-        # Then clear it with empty string
         response = self.client.patch(
-            f"/api/projects/{self.team.id}/snippet/version/",
-            {"snippet_version_pin": ""},
+            f"/api/projects/{self.team.id}/js-snippet/version/",
+            {"js_snippet_version": ""},
             content_type="application/json",
         )
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
-        assert data["snippet_version_pin"] is None
+        assert data["requested_version"] is None
         assert data["resolved_version"] == "1.359.0"
 
     @override_settings(POSTHOG_JS_S3_BUCKET="test-bucket")
     def test_patch_null_clears_pin(self):
         response = self.client.patch(
-            f"/api/projects/{self.team.id}/snippet/version/",
-            {"snippet_version_pin": None},
+            f"/api/projects/{self.team.id}/js-snippet/version/",
+            {"js_snippet_version": None},
             content_type="application/json",
         )
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
-        assert data["snippet_version_pin"] is None
+        assert data["requested_version"] is None
         assert data["resolved_version"] == "1.359.0"
 
     @override_settings(POSTHOG_JS_S3_BUCKET="test-bucket")
     def test_patch_unknown_version_rejected(self):
         response = self.client.patch(
-            f"/api/projects/{self.team.id}/snippet/version/",
-            {"snippet_version_pin": "99.99.99"},
+            f"/api/projects/{self.team.id}/js-snippet/version/",
+            {"js_snippet_version": "99.99.99"},
             content_type="application/json",
         )
         assert response.status_code == status.HTTP_400_BAD_REQUEST
@@ -145,5 +143,5 @@ class TestSnippetVersionAPI(APIBaseTest):
     @override_settings(POSTHOG_JS_S3_BUCKET="test-bucket")
     def test_unauthenticated_access_rejected(self):
         self.client.logout()
-        response = self.client.get(f"/api/projects/{self.team.id}/snippet/version/")
+        response = self.client.get(f"/api/projects/{self.team.id}/js-snippet/version/")
         assert response.status_code in (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN)

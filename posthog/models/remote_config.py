@@ -19,10 +19,15 @@ from posthog.database_healthcheck import DATABASE_FOR_FLAG_MATCHING
 from posthog.exceptions_capture import capture_exception
 from posthog.models.feature_flag.feature_flag import FeatureFlag
 from posthog.models.hog_functions.hog_function import HogFunction
+from posthog.models.js_snippet_versioning import (
+    DEFAULT_SNIPPET_VERSION,
+    get_disk_js_hash,
+    get_js_content,
+    resolve_version,
+)
 from posthog.models.plugin import PluginConfig
-from posthog.models.snippet_versioning import DEFAULT_SNIPPET_VERSION, get_disk_js_hash, get_js_content, resolve_version
 from posthog.models.team.extensions import get_or_create_team_extension
-from posthog.models.team.snippet_config import TeamSnippetConfig
+from posthog.models.team.js_snippet_config import TeamJsSnippetConfig
 from posthog.models.team.team import Team
 from posthog.models.utils import UUIDTModel, execute_with_timeout
 from posthog.storage.hypercache import HyperCache, HyperCacheStoreMissing
@@ -316,8 +321,8 @@ class RemoteConfig(UUIDTModel):
 
         # MARK: Snippet versioning — store requested version, resolved at request time
         if settings.POSTHOG_JS_S3_BUCKET:
-            snippet_config = get_or_create_team_extension(team, TeamSnippetConfig)
-            config["sdkVersion"] = {"requested": snippet_config.snippet_version_pin or DEFAULT_SNIPPET_VERSION}
+            snippet_config = get_or_create_team_extension(team, TeamJsSnippetConfig)
+            config["sdkVersion"] = {"requested": snippet_config.js_snippet_version or DEFAULT_SNIPPET_VERSION}
 
         return config
 
@@ -666,6 +671,6 @@ def error_tracking_suppression_rule_saved(sender, instance: "ErrorTrackingSuppre
     transaction.on_commit(lambda: _update_team_remote_config(instance.team_id))
 
 
-@receiver(post_save, sender="posthog.TeamSnippetConfig")
-def snippet_config_saved(sender, instance, created, **kwargs):
+@receiver(post_save, sender="posthog.TeamJsSnippetConfig")
+def js_snippet_config_saved(sender, instance, created, **kwargs):
     transaction.on_commit(lambda: _update_team_remote_config(instance.team_id))

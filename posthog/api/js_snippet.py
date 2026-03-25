@@ -5,13 +5,13 @@ from rest_framework.response import Response
 from rest_framework.viewsets import GenericViewSet
 
 from posthog.api.routing import TeamAndOrgViewSetMixin
-from posthog.models.snippet_versioning import resolve_version
+from posthog.models.js_snippet_versioning import resolve_version
 from posthog.models.team.extensions import get_or_create_team_extension
-from posthog.models.team.snippet_config import TeamSnippetConfig
+from posthog.models.team.js_snippet_config import TeamJsSnippetConfig
 
 
-class SnippetVersionPinSerializer(serializers.Serializer):
-    snippet_version_pin = serializers.CharField(
+class JsSnippetVersionSerializer(serializers.Serializer):
+    js_snippet_version = serializers.CharField(
         max_length=50,
         allow_null=True,
         allow_blank=True,
@@ -20,7 +20,7 @@ class SnippetVersionPinSerializer(serializers.Serializer):
     )
 
 
-class SnippetViewSet(TeamAndOrgViewSetMixin, GenericViewSet):
+class JsSnippetViewSet(TeamAndOrgViewSetMixin, GenericViewSet):
     scope_object = "project"
 
     @action(methods=["GET"], detail=False, url_path="resolve")
@@ -44,11 +44,11 @@ class SnippetViewSet(TeamAndOrgViewSetMixin, GenericViewSet):
     @action(methods=["GET"], detail=False, url_path="version")
     def get_version(self, request: Request, *args, **kwargs):
         """Return the team's current version pin and resolved version."""
-        snippet_config = get_or_create_team_extension(self.team, TeamSnippetConfig)
-        resolved = resolve_version(snippet_config.snippet_version_pin)
+        snippet_config = get_or_create_team_extension(self.team, TeamJsSnippetConfig)
+        resolved = resolve_version(snippet_config.js_snippet_version)
         return Response(
             {
-                "snippet_version_pin": snippet_config.snippet_version_pin,
+                "requested_version": snippet_config.js_snippet_version,
                 "resolved_version": resolved,
             }
         )
@@ -56,10 +56,10 @@ class SnippetViewSet(TeamAndOrgViewSetMixin, GenericViewSet):
     @get_version.mapping.patch
     def update_version(self, request: Request, *args, **kwargs):
         """Update the team's version pin."""
-        serializer = SnippetVersionPinSerializer(data=request.data)
+        serializer = JsSnippetVersionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        pin = serializer.validated_data.get("snippet_version_pin")
+        pin = serializer.validated_data.get("js_snippet_version")
         # Treat empty string as null (use latest)
         if pin == "":
             pin = None
@@ -74,17 +74,17 @@ class SnippetViewSet(TeamAndOrgViewSetMixin, GenericViewSet):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-        snippet_config = get_or_create_team_extension(self.team, TeamSnippetConfig)
-        snippet_config.snippet_version_pin = pin
+        snippet_config = get_or_create_team_extension(self.team, TeamJsSnippetConfig)
+        snippet_config.js_snippet_version = pin
         snippet_config.save()
 
         # When pin is None (latest), resolve now to show the current version
         if resolved is None:
-            resolved = resolve_version(snippet_config.snippet_version_pin)
+            resolved = resolve_version(snippet_config.js_snippet_version)
 
         return Response(
             {
-                "snippet_version_pin": snippet_config.snippet_version_pin,
+                "requested_version": snippet_config.js_snippet_version,
                 "resolved_version": resolved,
             }
         )

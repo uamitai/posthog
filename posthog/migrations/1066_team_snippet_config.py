@@ -11,7 +11,7 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.CreateModel(
-            name="TeamSnippetConfig",
+            name="TeamJsSnippetConfig",
             fields=[
                 (
                     "team",
@@ -23,7 +23,7 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 (
-                    "snippet_version_pin",
+                    "js_snippet_version",
                     models.CharField(blank=True, default=None, max_length=50, null=True),
                 ),
             ],

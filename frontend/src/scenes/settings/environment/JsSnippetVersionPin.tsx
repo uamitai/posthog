@@ -5,17 +5,17 @@ import { LemonButton, LemonInput } from '@posthog/lemon-ui'
 import { RestrictionScope, useRestrictedArea } from 'lib/components/RestrictedArea'
 import { TeamMembershipLevel } from 'lib/constants'
 
-import { snippetVersionPinLogic } from './snippetVersionPinLogic'
+import { jsSnippetVersionPinLogic } from './jsSnippetVersionPinLogic'
 
-export function SnippetVersionPin(): JSX.Element {
-    const { versionPinResponse, versionPinResponseLoading, localPin } = useValues(snippetVersionPinLogic)
-    const { saveVersionPin, setLocalPin } = useActions(snippetVersionPinLogic)
+export function JsSnippetVersionPin(): JSX.Element {
+    const { versionPinResponse, versionPinResponseLoading, localPin } = useValues(jsSnippetVersionPinLogic)
+    const { saveVersionPin, setLocalPin } = useActions(jsSnippetVersionPinLogic)
     const restrictedReason = useRestrictedArea({
         scope: RestrictionScope.Project,
         minimumAccessLevel: TeamMembershipLevel.Admin,
     })
 
-    const savedPin = versionPinResponse?.snippet_version_pin ?? ''
+    const savedPin = versionPinResponse?.requested_version ?? ''
     const resolvedVersion = versionPinResponse?.resolved_version
     const hasChanged = (localPin || null) !== (savedPin || null)
 

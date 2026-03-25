@@ -7,8 +7,8 @@ from opentelemetry import trace
 from rest_framework.exceptions import ValidationError
 from rest_framework.views import APIView
 
+from posthog.models.js_snippet_versioning import DEFAULT_SNIPPET_VERSION
 from posthog.models.remote_config import RemoteConfig
-from posthog.models.snippet_versioning import DEFAULT_SNIPPET_VERSION
 
 tracer = trace.get_tracer(__name__)
 

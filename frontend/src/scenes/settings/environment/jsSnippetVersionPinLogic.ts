@@ -5,15 +5,15 @@ import api from 'lib/api'
 import { lemonToast } from 'lib/lemon-ui/LemonToast/LemonToast'
 import { teamLogic } from 'scenes/teamLogic'
 
-import type { snippetVersionPinLogicType } from './snippetVersionPinLogicType'
+import type { jsSnippetVersionPinLogicType } from './jsSnippetVersionPinLogicType'
 
 export interface VersionPinResponse {
-    snippet_version_pin: string | null
+    requested_version: string | null
     resolved_version: string | null
 }
 
-export const snippetVersionPinLogic = kea<snippetVersionPinLogicType>([
-    path(['scenes', 'settings', 'environment', 'snippetVersionPinLogic']),
+export const jsSnippetVersionPinLogic = kea<jsSnippetVersionPinLogicType>([
+    path(['scenes', 'settings', 'environment', 'jsSnippetVersionPinLogic']),
     actions({
         setLocalPin: (localPin: string) => ({ localPin }),
     }),
@@ -26,18 +26,18 @@ export const snippetVersionPinLogic = kea<snippetVersionPinLogicType>([
                     if (!teamId) {
                         return null
                     }
-                    return await api.get(`api/projects/${teamId}/snippet/version`)
+                    return await api.get(`api/projects/${teamId}/js-snippet/version`)
                 },
                 saveVersionPin: async ({ pin }: { pin: string | null }) => {
                     const teamId = teamLogic.values.currentTeamId
                     if (!teamId) {
                         return null
                     }
-                    const response = await api.update(`api/projects/${teamId}/snippet/version`, {
-                        snippet_version_pin: pin,
+                    const response = await api.update(`api/projects/${teamId}/js-snippet/version`, {
+                        js_snippet_version: pin,
                     })
                     lemonToast.success('Snippet version updated')
-                    actions.setLocalPin(response.snippet_version_pin ?? '')
+                    actions.setLocalPin(response.requested_version ?? '')
                     return response
                 },
             },
@@ -48,7 +48,7 @@ export const snippetVersionPinLogic = kea<snippetVersionPinLogicType>([
             '' as string,
             {
                 setLocalPin: (_, { localPin }) => localPin,
-                loadVersionPinSuccess: (_, { versionPinResponse }) => versionPinResponse?.snippet_version_pin ?? '',
+                loadVersionPinSuccess: (_, { versionPinResponse }) => versionPinResponse?.requested_version ?? '',
             },
         ],
     }),

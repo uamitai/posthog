@@ -5,7 +5,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.core.management.base import BaseCommand, CommandError
 
-from posthog.models.snippet_versioning import (
+from posthog.models.js_snippet_versioning import (
     REDIS_POINTER_MAP_KEY,
     S3_MANIFEST_KEY,
     S3_VERSIONS_KEY,
@@ -24,19 +24,19 @@ from posthog.storage import object_storage
 # Usage:
 #
 #   # Preview what publishing a version would change (dry-run, no writes):
-#   ./manage.py snippet_version publish 1.359.0
+#   ./manage.py js_snippet_version publish 1.359.0
 #
 #   # Actually publish (writes to S3 manifest + Redis pointer map):
-#   ./manage.py snippet_version publish 1.359.0 --accept
+#   ./manage.py js_snippet_version publish 1.359.0 --accept
 #
 #   # Publish and purge affected CDN cache tags:
-#   ./manage.py snippet_version publish 1.359.0 --accept --purge
+#   ./manage.py js_snippet_version publish 1.359.0 --accept --purge
 #
 #   # Yank a bad version (soft-delete, pointer map falls back to previous):
-#   ./manage.py snippet_version yank 1.359.0 --accept --purge
+#   ./manage.py js_snippet_version yank 1.359.0 --accept --purge
 #
 #   # Re-sync versions.json from S3 to Redis (same as celery task):
-#   ./manage.py snippet_version sync
+#   ./manage.py js_snippet_version sync
 
 
 class Command(BaseCommand):

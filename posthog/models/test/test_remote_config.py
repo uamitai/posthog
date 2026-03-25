@@ -243,7 +243,7 @@ class TestRemoteConfig(_RemoteConfigBase):
 
 class TestRemoteConfigSdkVersion(_RemoteConfigBase):
     def _reset_snippet_caches(self):
-        import posthog.models.snippet_versioning as sv
+        import posthog.models.js_snippet_versioning as sv
 
         sv._cached_manifest = None
 
@@ -254,7 +254,7 @@ class TestRemoteConfigSdkVersion(_RemoteConfigBase):
     def tearDown(self):
         from django.core.cache import cache
 
-        from posthog.models.snippet_versioning import REDIS_POINTER_MAP_KEY
+        from posthog.models.js_snippet_versioning import REDIS_POINTER_MAP_KEY
 
         cache.delete(REDIS_POINTER_MAP_KEY)
         self._reset_snippet_caches()
@@ -279,7 +279,7 @@ class TestRemoteConfigSdkVersion(_RemoteConfigBase):
 
         from django.core.cache import cache
 
-        from posthog.models.snippet_versioning import REDIS_POINTER_MAP_KEY
+        from posthog.models.js_snippet_versioning import REDIS_POINTER_MAP_KEY
 
         manifest = {"versions": ["1.360.0", "1.360.1"], "pointers": {"1": "1.360.1", "1.360": "1.360.1"}}
         cache.set(REDIS_POINTER_MAP_KEY, json.dumps(manifest), timeout=None)
@@ -296,7 +296,7 @@ class TestRemoteConfigSdkVersion(_RemoteConfigBase):
 
         from django.core.cache import cache
 
-        from posthog.models.snippet_versioning import REDIS_POINTER_MAP_KEY
+        from posthog.models.js_snippet_versioning import REDIS_POINTER_MAP_KEY
 
         manifest = {"versions": ["1.360.1"], "pointers": {"1": "1.360.1", "1.360": "1.360.1"}}
         cache.set(REDIS_POINTER_MAP_KEY, json.dumps(manifest), timeout=None)
@@ -311,7 +311,7 @@ class TestRemoteConfigSdkVersion(_RemoteConfigBase):
 
         from django.core.cache import cache
 
-        from posthog.models.snippet_versioning import REDIS_POINTER_MAP_KEY
+        from posthog.models.js_snippet_versioning import REDIS_POINTER_MAP_KEY
 
         manifest = {"versions": ["1.360.1"], "pointers": {"1": "1.360.1", "1.360": "1.360.1"}}
         cache.set(REDIS_POINTER_MAP_KEY, json.dumps(manifest), timeout=None)
@@ -327,9 +327,9 @@ class TestRemoteConfigSdkVersion(_RemoteConfigBase):
 
         from django.core.cache import cache
 
-        from posthog.models.snippet_versioning import REDIS_POINTER_MAP_KEY
+        from posthog.models.js_snippet_versioning import REDIS_POINTER_MAP_KEY
         from posthog.models.team.extensions import get_or_create_team_extension
-        from posthog.models.team.snippet_config import TeamSnippetConfig
+        from posthog.models.team.js_snippet_config import TeamJsSnippetConfig
 
         manifest = {
             "versions": ["1.358.0", "1.359.0"],
@@ -337,8 +337,8 @@ class TestRemoteConfigSdkVersion(_RemoteConfigBase):
         }
         cache.set(REDIS_POINTER_MAP_KEY, json.dumps(manifest), timeout=None)
 
-        snippet_config = get_or_create_team_extension(self.team, TeamSnippetConfig)
-        snippet_config.snippet_version_pin = "1.358"
+        snippet_config = get_or_create_team_extension(self.team, TeamJsSnippetConfig)
+        snippet_config.js_snippet_version = "1.358"
         snippet_config.save()
         self.sync_remote_config()
 

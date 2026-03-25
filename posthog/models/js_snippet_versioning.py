@@ -245,7 +245,7 @@ def _recover_manifest_from_s3() -> Optional[CachedManifest]:
         return CachedManifest.from_json(raw)
     except Exception as e:
         logger.exception("Failed to recover manifest from S3")
-        capture_exception(e, additional_properties={"tag": "snippet_versioning", "recovery": "s3"})
+        capture_exception(e, additional_properties={"tag": "js_snippet_versioning", "recovery": "s3"})
         return None
 
 
@@ -268,7 +268,7 @@ def _get_manifest() -> Optional[CachedManifest]:
         raw = cache.get(REDIS_POINTER_MAP_KEY)
     except Exception as e:
         logger.exception("Failed to read manifest from Redis")
-        capture_exception(e, additional_properties={"tag": "snippet_versioning", "redis_key": REDIS_POINTER_MAP_KEY})
+        capture_exception(e, additional_properties={"tag": "js_snippet_versioning", "redis_key": REDIS_POINTER_MAP_KEY})
         raw = None
 
     if raw is not None:
@@ -277,7 +277,7 @@ def _get_manifest() -> Optional[CachedManifest]:
             return _cached_manifest
         except Exception as e:
             capture_exception(
-                e, additional_properties={"tag": "snippet_versioning", "redis_key": REDIS_POINTER_MAP_KEY}
+                e, additional_properties={"tag": "js_snippet_versioning", "redis_key": REDIS_POINTER_MAP_KEY}
             )
 
     # Redis miss or error — try S3 recovery (throttled by negative cache TTL)
@@ -344,7 +344,7 @@ def sync_manifest_from_s3() -> VersionManifest:
             old_pointers = json.loads(old_raw).get("pointers", {})
         except (json.JSONDecodeError, TypeError) as e:
             capture_exception(
-                e, additional_properties={"tag": "snippet_versioning", "redis_key": REDIS_POINTER_MAP_KEY}
+                e, additional_properties={"tag": "js_snippet_versioning", "redis_key": REDIS_POINTER_MAP_KEY}
             )
 
     raw = object_storage.read(
@@ -390,7 +390,7 @@ def sync_manifest_from_s3() -> VersionManifest:
             capture_exception(
                 Exception(f"Major pin {pin}: {len(missing_artifacts)} version(s) missing artifacts"),
                 additional_properties={
-                    "tag": "snippet_versioning",
+                    "tag": "js_snippet_versioning",
                     "missing_versions": missing_artifacts,
                     "fell_back_to": manifest["pointers"][pin],
                 },
@@ -408,7 +408,7 @@ def sync_manifest_from_s3() -> VersionManifest:
         object_storage.write(S3_MANIFEST_KEY, manifest_json, bucket=settings.POSTHOG_JS_S3_BUCKET)
     except Exception as e:
         logger.exception("Failed to write manifest backup to S3")
-        capture_exception(e, additional_properties={"tag": "snippet_versioning", "key": S3_MANIFEST_KEY})
+        capture_exception(e, additional_properties={"tag": "js_snippet_versioning", "key": S3_MANIFEST_KEY})
 
     # Update the in-process cache *before* purging CDN so that any
     # revalidation requests that land on this worker immediately
