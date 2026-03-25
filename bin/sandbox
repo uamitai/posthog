@@ -673,12 +673,10 @@ def _restore_and_start(
     vite_port = port + 1000
 
     if not use_cache:
-        info(f"Starting sandbox '{project}' on port {port} (Vite: {vite_port})...")
         compose(project, port, worktree_path, "up", "-d", "--build")
         return
 
     # Restore postgres from volume snapshot
-    info("Restoring postgres from cache...")
     run([
         "docker", "run", "--rm",
         "-v", "sandbox-db-cache:/src:ro",
@@ -688,12 +686,10 @@ def _restore_and_start(
 
     # Start infra first — we need ClickHouse up before restoring its backup,
     # and both must finish before the app runs migrations.
-    info(f"Starting sandbox '{project}' on port {port} (Vite: {vite_port})...")
     compose(project, port, worktree_path, "up", "-d", *INFRA_SERVICES)
 
     _wait_for_clickhouse(project)
 
-    info("Restoring ClickHouse from cache...")
     ch = f"{project}-clickhouse-1"
     result = run(
         ["docker", "exec", ch, "clickhouse-client", "--query",
@@ -734,12 +730,14 @@ def cmd_create(branch: str, base_branch: str = "master") -> None:
     # concurrent `sandbox create` calls.
     entry = registry.allocate(branch, slug, worktree_path)
     port = entry.port
+
     _ensure_cache_volumes()
     _ensure_jetbrains()
     _copy_sandbox_backup_xml(worktree_path)
 
     # Build or verify the database cache
     cache_ready = _is_cache_ready()
+
     if not cache_ready:
         init_cache_from_master()
         cache_ready = True
@@ -759,7 +757,9 @@ def cmd_create(branch: str, base_branch: str = "master") -> None:
     _restore_and_start(project, port, worktree_path, use_cache)
 
     info("Waiting for PostHog to start...")
-    if not wait_for_health(f"http://localhost:{port}/_health", f"{project}-app-1"):
+    healthy = wait_for_health(f"http://localhost:{port}/_health", f"{project}-app-1")
+
+    if not healthy:
         error("PostHog did not start. Something is likely broken.")
         print("Troubleshooting:")
         print(f"  Logs:   sandbox logs {branch}")

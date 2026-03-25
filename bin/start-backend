@@ -30,24 +30,39 @@ else
     echo "🐧 Linux detected, binding to Docker bridge gateway: $HOST_BIND"
 fi
 
-# In the sandbox, run migrations before starting the server so we pay only
-# one Django cold start instead of spawning separate migration processes.
+GRANIAN_ARGS=(
+    --interface asgi
+    posthog.asgi:application
+    --reload
+    --reload-paths ./posthog
+    --reload-paths ./ee
+    --reload-paths ./products
+    --reload-paths ./frontend/src/products.json
+    --host "$HOST_BIND"
+    --log-level debug
+    --workers 1
+)
+
+# In the sandbox, run migrations then start Granian in a single Python
+# process to avoid paying ~30s Django cold start twice.
 if [[ "${POSTHOG_SANDBOX:-}" = "1" ]]; then
-    echo "==> Running migrations (sandbox)..."
-    python manage.py migrate --noinput
-    python manage.py apply_persons_migrations --database=persons_db_writer --ensure-database
-    python manage.py migrate_clickhouse
-    echo "==> Migrations complete, starting server..."
+    exec python -c "
+import os, sys
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'posthog.settings')
+import django
+django.setup()
+
+print('==> Running migrations (sandbox)...')
+from django.core.management import call_command
+call_command('migrate', '--noinput')
+call_command('apply_persons_migrations', '--database=persons_db_writer', '--ensure-database')
+call_command('migrate_clickhouse')
+print('==> Migrations complete, starting server...')
+
+sys.argv = ['granian'] + [a for a in sys.argv[1:] if a != '--']
+from granian.cli import entrypoint
+entrypoint()
+" -- "${GRANIAN_ARGS[@]}"
 fi
 
-python ${DEBUG:+ -m debugpy --listen 127.0.0.1:5678} -m granian \
-    --interface asgi \
-    posthog.asgi:application \
-    --reload \
-    --reload-paths ./posthog \
-    --reload-paths ./ee \
-    --reload-paths ./products \
-    --reload-paths ./frontend/src/products.json \
-    --host $HOST_BIND \
-    --log-level debug \
-    --workers 1
+exec python ${DEBUG:+ -m debugpy --listen 127.0.0.1:5678} -m granian "${GRANIAN_ARGS[@]}"
