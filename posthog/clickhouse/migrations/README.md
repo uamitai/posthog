@@ -63,9 +63,6 @@ steps:
     comment: "Create local table"
     sharded: true                # run on each shard (default: false)
     is_alter_on_replicated_table: false  # ALTER that replicates (default: false)
-    async: false                 # async execution with healthcheck (default: false)
-    timeout: "30m"               # timeout for async steps
-    healthcheck: "SELECT 1"     # query to verify async completion
     clusters:                   # per-step override of manifest-level clusters
       - us-east
 
@@ -88,9 +85,6 @@ rollback:
 | `comment` | step | no | Human-readable description of the step |
 | `sharded` | step | no | Execute on each shard separately |
 | `is_alter_on_replicated_table` | step | no | ALTERs that replicate across nodes |
-| `async` | step | no | Run asynchronously with polling |
-| `timeout` | step | no | Timeout duration for async steps |
-| `healthcheck` | step | no | SQL query to verify async completion |
 | `clusters` | step | no | Per-step cluster override |
 
 ### Multi-cluster behavior
@@ -131,16 +125,17 @@ Show pending migrations without executing them.
 python manage.py ch_migrate plan
 ```
 
-### `up`
+### `apply`
 
-Apply pending migrations in order.
+Apply pending migrations in order. Automatically checks for active mutations
+on target tables before applying (use `--skip-mutation-check` to bypass).
 
 ```bash
-python manage.py ch_migrate up [--upto N] [--check-mutations] [--force]
+python manage.py ch_migrate apply [--upto N] [--skip-mutation-check] [--force]
 ```
 
 - `--upto N` -- apply migrations up to number N (inclusive)
-- `--check-mutations` -- check for active mutations on target tables before applying
+- `--skip-mutation-check` -- skip the automatic active mutation check
 - `--force` -- apply even if active mutations are found
 
 ### `down`
