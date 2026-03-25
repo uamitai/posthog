@@ -32,20 +32,20 @@ class Command(BaseCommand):
         subparsers.add_parser("check", help="Exit non-zero if unapplied new-style migrations exist")
         subparsers.add_parser("plan", help="Show pending migrations without executing")
 
-        apply_parser = subparsers.add_parser("apply", help="Apply pending migrations")
-        apply_parser.add_argument(
+        up_parser = subparsers.add_parser("up", help="Apply pending migrations")
+        up_parser.add_argument(
             "--upto",
             type=int,
             default=99_999,
             help="Apply migrations up to this number (inclusive).",
         )
-        apply_parser.add_argument(
+        up_parser.add_argument(
             "--skip-mutation-check",
             action="store_true",
             default=False,
             help="Skip the automatic active mutation check before applying.",
         )
-        apply_parser.add_argument(
+        up_parser.add_argument(
             "--force",
             action="store_true",
             default=False,
@@ -95,8 +95,8 @@ class Command(BaseCommand):
             self.handle_check(options)
         elif subcommand == "plan":
             self.handle_plan()
-        elif subcommand == "apply":
-            self.handle_apply(options)
+        elif subcommand == "up":
+            self.handle_up(options)
         elif subcommand == "status":
             self.handle_status(options)
         elif subcommand == "down":
@@ -194,7 +194,7 @@ class Command(BaseCommand):
 
         print(f"\nTotal: {len(pending)} pending migration(s).")
 
-    def handle_apply(self, options: object) -> None:
+    def handle_up(self, options: object) -> None:
         from posthog.clickhouse.client.migration_tools import get_migrations_cluster
         from posthog.clickhouse.migrations.new_style import NewStyleMigration
         from posthog.clickhouse.migrations.runner import (
