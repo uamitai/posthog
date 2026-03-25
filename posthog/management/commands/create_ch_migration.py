@@ -19,7 +19,7 @@ operations = []
 
 UP_SQL_HEADER = """\
 -- TODO: Write your SQL here.
--- Use section markers (-- :section <name>) for multi-step migrations.
+-- Use section markers (-- @section: <name>) for multi-step migrations.
 """
 
 DOWN_SQL_HEADER = """\

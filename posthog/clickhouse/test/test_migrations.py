@@ -12,21 +12,30 @@ from posthog.clickhouse.client.connection import NodeRole
 
 class TestUniqueMigrationPrefixes(TestCase):
     def test_migration_prefixes_are_unique(self):
-        """Test that no two migration files have the same numeric prefix."""
+        """Test that no two migration files/directories have the same numeric prefix."""
         migrations_dir = Path(__file__).parent.parent
-        migration_files = [f for f in os.listdir(migrations_dir) if f.endswith(".py") and f != "__init__.py"]
+        # Include both .py migration files and directory-based (new-style) migrations
+        migration_entries = []
+        for entry in os.listdir(migrations_dir):
+            if entry == "__init__.py" or entry.startswith("_"):
+                continue
+            entry_path = migrations_dir / entry
+            if entry.endswith(".py") and re.match(r"^\d+_", entry):
+                migration_entries.append(entry)
+            elif entry_path.is_dir() and re.match(r"^\d+_", entry):
+                migration_entries.append(entry)
 
         # Extract prefixes and group by prefix
         prefix_to_files = defaultdict(list)
 
-        for migration_file in migration_files:
-            match = re.match(r"^(\d+)_(.+)\.py$", migration_file)
+        for migration_entry in migration_entries:
+            match = re.match(r"^(\d+)_", migration_entry)
             if match:
                 prefix = match.group(1)
                 # Skip files with prefix less than 0083
                 if int(prefix) <= 83:
                     continue
-                prefix_to_files[prefix].append(migration_file)
+                prefix_to_files[prefix].append(migration_entry)
 
         # Find duplicates
         duplicates = {prefix: files for prefix, files in prefix_to_files.items() if len(files) > 1}

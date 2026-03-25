@@ -303,23 +303,27 @@ def acquire_migration_lock_with_retry(
 ) -> bool:
     """Try to acquire the migration lock, retrying on contention.
 
-    If another runner holds the lock, waits *retry_delay* seconds between
-    attempts. After *max_attempts* failures, returns False (caller should
-    abort).
+    If another runner holds the lock, waits *retry_delay* seconds (plus
+    random jitter) between attempts. After *max_attempts* failures,
+    returns False (caller should abort).
     """
+    import random
+
     for attempt in range(1, max_attempts + 1):
         if not check_migration_lock(client, database):
             if acquire_migration_lock(client, database):
                 logger.info("Migration lock acquired (attempt %d)", attempt)
                 return True
         if attempt < max_attempts:
+            jitter = random.uniform(0, retry_delay * 0.5)  # noqa: S311
+            wait = retry_delay + jitter
             logger.warning(
-                "Migration lock held by another runner, retrying in %ds (attempt %d/%d)",
-                retry_delay,
+                "Migration lock held by another runner, retrying in %.1fs (attempt %d/%d)",
+                wait,
                 attempt,
                 max_attempts,
             )
-            time.sleep(retry_delay)
+            time.sleep(wait)
     logger.error("Failed to acquire migration lock after %d attempts", max_attempts)
     return False
 

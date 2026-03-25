@@ -32,7 +32,7 @@ class Command(BaseCommand):
         subparsers.add_parser("check", help="Exit non-zero if unapplied new-style migrations exist")
         subparsers.add_parser("plan", help="Show pending migrations without executing")
 
-        up_parser = subparsers.add_parser("up", help="Apply pending migrations")
+        up_parser = subparsers.add_parser("apply", help="Apply pending migrations")
         up_parser.add_argument(
             "--upto",
             type=int,
@@ -40,10 +40,10 @@ class Command(BaseCommand):
             help="Apply migrations up to this number (inclusive).",
         )
         up_parser.add_argument(
-            "--check-mutations",
+            "--skip-mutation-check",
             action="store_true",
             default=False,
-            help="Check for active mutations on target tables before applying.",
+            help="Skip the automatic active mutation check before applying.",
         )
         up_parser.add_argument(
             "--force",
@@ -95,8 +95,8 @@ class Command(BaseCommand):
             self.handle_check(options)
         elif subcommand == "plan":
             self.handle_plan()
-        elif subcommand == "up":
-            self.handle_up(options)
+        elif subcommand == "apply":
+            self.handle_apply(options)
         elif subcommand == "status":
             self.handle_status(options)
         elif subcommand == "down":
@@ -176,7 +176,7 @@ class Command(BaseCommand):
                 try:
                     migration = NewStyleMigration(mig["path"])
                     steps = migration.get_steps()
-                    for i, (step, _rendered_sql) in enumerate(steps):
+                    for i, (step, rendered_sql) in enumerate(steps):
                         roles = ", ".join(step.node_roles)
                         flags = []
                         if step.sharded:
@@ -184,13 +184,17 @@ class Command(BaseCommand):
                         if step.is_alter_on_replicated_table:
                             flags.append("alter-replicated")
                         flag_str = f" ({', '.join(flags)})" if flags else ""
-                        print(f"    step {i}: {step.sql} -> [{roles}]{flag_str}")
+                        comment = f"  # {step.comment}" if step.comment else ""
+                        print(f"    step {i}: {step.sql} -> [{roles}]{flag_str}{comment}")
+                        # Show computed SQL for review (RFC success criterion #1)
+                        for sql_line in rendered_sql.strip().splitlines():
+                            print(f"      | {sql_line}")
                 except Exception as exc:
                     print(f"    (error reading steps: {exc})")
 
         print(f"\nTotal: {len(pending)} pending migration(s).")
 
-    def handle_up(self, options: object) -> None:
+    def handle_apply(self, options: object) -> None:
         from posthog.clickhouse.client.migration_tools import get_migrations_cluster
         from posthog.clickhouse.migrations.new_style import NewStyleMigration
         from posthog.clickhouse.migrations.runner import (
@@ -202,7 +206,7 @@ class Command(BaseCommand):
 
         database: str = settings.CLICKHOUSE_DATABASE
         upto: int = options.get("upto", 99_999)  # type: ignore[union-attr]
-        check_mutations: bool = options.get("check_mutations", False)  # type: ignore[union-attr]
+        skip_mutation_check: bool = options.get("skip_mutation_check", False)  # type: ignore[union-attr]
         force: bool = options.get("force", False)  # type: ignore[union-attr]
         cluster = get_migrations_cluster()
 
@@ -217,7 +221,7 @@ class Command(BaseCommand):
             print("All migrations are up to date.")
             return
 
-        if check_mutations:
+        if not skip_mutation_check:
             # Extract table names from pending new-style migrations for mutation check
             tables_to_check: list[str] = []
             for mig in pending:

@@ -6,10 +6,10 @@ There are two styles: legacy `.py` files and new-style directory migrations.
 ## New-style directory migrations
 
 Each migration lives in a numbered directory
-(e.g. `0221_test_new_migration_system/`) containing:
+(e.g. `0222_test_new_migration_system/`) containing:
 
 ```
-0221_test_new_migration_system/
+0222_test_new_migration_system/
   manifest.yaml   # declares steps, rollback, and metadata
   up.sql           # SQL template(s) for the forward direction
   down.sql         # SQL template(s) for rollback
@@ -25,7 +25,7 @@ SQL files are Jinja2 templates with access to these variables:
 - `{{ single_shard_cluster }}` -- the single-shard cluster name (if configured)
 
 A single `.sql` file can contain multiple named sections separated by
-`-- section: <name>` comments.
+`-- @section: <name>` comments.
 Steps reference a specific section with `up.sql#section_name`
 or the entire file with just `up.sql`.
 

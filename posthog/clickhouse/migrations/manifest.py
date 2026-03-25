@@ -27,9 +27,6 @@ class ManifestStep:
     comment: str = ""
     sharded: bool = False
     is_alter_on_replicated_table: bool = False
-    async_: bool = False  # async is a reserved word
-    timeout: str = ""
-    healthcheck: str = ""
     clusters: list[str] | None = None
 
 
@@ -60,9 +57,6 @@ def _parse_step(raw: dict) -> ManifestStep:
         comment=raw.get("comment", ""),
         sharded=raw.get("sharded", False),
         is_alter_on_replicated_table=raw.get("is_alter_on_replicated_table", False),
-        async_=raw.get("async", False),
-        timeout=raw.get("timeout", ""),
-        healthcheck=raw.get("healthcheck", ""),
         clusters=raw.get("clusters", None),
     )
 

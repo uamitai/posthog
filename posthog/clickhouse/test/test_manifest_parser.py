@@ -147,16 +147,15 @@ class TestParseValidManifest:
         assert result.steps[0].clusters == ["us-east", "eu-west"]
         assert result.steps[1].clusters is None
 
-    def test_parse_manifest_with_async(self, tmp_path):
+    def test_parse_manifest_ignores_unknown_fields(self, tmp_path):
+        """Unknown YAML fields are silently ignored by the parser."""
         manifest_yaml = {
-            "description": "Async migration",
+            "description": "Extra fields",
             "steps": [
                 {
                     "sql": "up.sql",
                     "node_roles": ["DATA"],
-                    "async": True,
-                    "timeout": "30m",
-                    "healthcheck": "SELECT 1",
+                    "some_future_field": True,
                 },
             ],
             "rollback": [],
@@ -166,10 +165,8 @@ class TestParseValidManifest:
 
         result = parse_manifest(manifest_file)
 
-        step = result.steps[0]
-        assert step.async_ is True
-        assert step.timeout == "30m"
-        assert step.healthcheck == "SELECT 1"
+        assert len(result.steps) == 1
+        assert result.steps[0].sql == "up.sql"
 
     def test_parse_manifest_with_is_alter_on_replicated_table(self, tmp_path):
         manifest_yaml = {
