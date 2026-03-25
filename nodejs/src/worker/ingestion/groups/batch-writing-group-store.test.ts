@@ -10,13 +10,13 @@ import { groupCacheOperationsCounter } from './metrics'
 import { ClickhouseGroupRepository } from './repositories/clickhouse-group-repository'
 import { GroupRepository } from './repositories/group-repository.interface'
 
-// Mock the module before importing
-jest.mock('../utils', () => ({
-    captureIngestionWarning: jest.fn().mockResolvedValue(undefined),
+jest.mock('../../../ingestion/common/ingestion-warnings', () => ({
+    emitIngestionWarning: jest.fn().mockResolvedValue(undefined),
 }))
 
-import { KafkaProducerWrapper } from '~/kafka/producer'
-import { captureIngestionWarning } from '../utils'
+import { emitIngestionWarning } from '../../../ingestion/common/ingestion-warnings'
+import { IngestionOutputs } from '../../../ingestion/outputs/ingestion-outputs'
+import { IngestionWarningsOutput } from '../../../ingestion/common/outputs'
 
 // Mock the DB class
 
@@ -106,9 +106,9 @@ describe('BatchWritingGroupStore', () => {
             upsertGroup: jest.fn().mockResolvedValue(undefined),
         } as unknown as ClickhouseGroupRepository
         groupStore = new BatchWritingGroupStore(
-            {} as unknown as KafkaProducerWrapper,
             groupRepository,
-            clickhouseGroupRepository
+            clickhouseGroupRepository,
+            {} as unknown as IngestionOutputs<IngestionWarningsOutput>
         )
     })
 
@@ -298,7 +298,7 @@ describe('BatchWritingGroupStore', () => {
         expect(groupRepository.updateGroup).toHaveBeenCalledTimes(0)
         expect(groupRepository.inTransaction).toHaveBeenCalledTimes(0)
         // No transaction calls expected since optimistic update failed
-        expect(captureIngestionWarning).toHaveBeenCalledTimes(1)
+        expect(emitIngestionWarning).toHaveBeenCalledTimes(1)
     })
 
     it('should retry on race condition error and clear cache', async () => {

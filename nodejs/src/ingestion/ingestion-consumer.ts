@@ -36,7 +36,7 @@ import {
     createJoinedIngestionPipeline,
 } from './analytics'
 import { AiEventOutput, EventOutput, HeatmapsOutput } from './analytics/outputs'
-import { DlqOutput, IngestionWarningsOutput, RedirectOutput } from './common/outputs'
+import { DlqOutput, GroupsOutput, IngestionWarningsOutput, RedirectOutput } from './common/outputs'
 import { IngestionConsumerConfig } from './config'
 import { CookielessManager } from './cookieless/cookieless-manager'
 import { parseSplitAiEventsConfig } from './event-processing/split-ai-events-step'
@@ -60,7 +60,13 @@ export interface IngestionConsumerDeps {
     kafkaProducer: KafkaProducerWrapper
     kafkaMetricsProducer: KafkaProducerWrapper
     outputs: IngestionOutputs<
-        EventOutput | AiEventOutput | HeatmapsOutput | IngestionWarningsOutput | DlqOutput | RedirectOutput
+        | EventOutput
+        | AiEventOutput
+        | HeatmapsOutput
+        | IngestionWarningsOutput
+        | DlqOutput
+        | RedirectOutput
+        | GroupsOutput
     >
     teamManager: TeamManager
     groupTypeManager: GroupTypeManager
@@ -95,7 +101,7 @@ export class IngestionConsumer {
     private tokenDistinctIdsToSkipPersons: string[] = []
     private tokenDistinctIdsToForceOverflow: string[] = []
     private personsStore: PersonsStore
-    public groupStore: BatchWritingGroupStore
+    public groupStore!: BatchWritingGroupStore
     private eventIngestionRestrictionManager: EventIngestionRestrictionManager
     private eventSchemaEnforcementManager: EventSchemaEnforcementManager
     public readonly promiseScheduler = new PromiseScheduler()
@@ -178,17 +184,6 @@ export class IngestionConsumer {
             updateAllProperties: this.config.PERSON_PROPERTIES_UPDATE_ALL,
         })
 
-        this.groupStore = new BatchWritingGroupStore(
-            this.deps.kafkaProducer,
-            this.deps.groupRepository,
-            this.deps.clickhouseGroupRepository,
-            {
-                maxConcurrentUpdates: this.config.GROUP_BATCH_WRITING_MAX_CONCURRENT_UPDATES,
-                maxOptimisticUpdateRetries: this.config.GROUP_BATCH_WRITING_MAX_OPTIMISTIC_UPDATE_RETRIES,
-                optimisticUpdateRetryInterval: this.config.GROUP_BATCH_WRITING_OPTIMISTIC_UPDATE_RETRY_INTERVAL_MS,
-            }
-        )
-
         this.kafkaConsumer = new KafkaConsumer({
             groupId: this.groupId,
             topic: this.topic,
@@ -233,6 +228,17 @@ export class IngestionConsumer {
         if (topicFailures.length > 0) {
             throw new Error(`Output topic verification failed for: ${topicFailures.join(', ')}`)
         }
+
+        this.groupStore = new BatchWritingGroupStore(
+            this.deps.groupRepository,
+            this.deps.clickhouseGroupRepository,
+            outputs,
+            {
+                maxConcurrentUpdates: this.config.GROUP_BATCH_WRITING_MAX_CONCURRENT_UPDATES,
+                maxOptimisticUpdateRetries: this.config.GROUP_BATCH_WRITING_MAX_OPTIMISTIC_UPDATE_RETRIES,
+                optimisticUpdateRetryInterval: this.config.GROUP_BATCH_WRITING_OPTIMISTIC_UPDATE_RETRY_INTERVAL_MS,
+            }
+        )
 
         const joinedPipelineConfig: JoinedIngestionPipelineConfig = {
             eventSchemaEnforcementEnabled: this.config.EVENT_SCHEMA_ENFORCEMENT_ENABLED,

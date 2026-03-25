@@ -3,12 +3,19 @@ import {
     KAFKA_CLICKHOUSE_HEATMAP_EVENTS,
     KAFKA_EVENTS_JSON,
     KAFKA_EVENTS_PLUGIN_INGESTION_DLQ,
+    KAFKA_GROUPS,
     KAFKA_INGESTION_WARNINGS,
 } from '../../src/config/kafka-topics'
 import { AI_EVENTS_OUTPUT, EVENTS_OUTPUT, HEATMAPS_OUTPUT } from '../../src/ingestion/analytics/outputs'
-import { DLQ_OUTPUT, INGESTION_WARNINGS_OUTPUT, REDIRECT_OUTPUT } from '../../src/ingestion/common/outputs'
+import {
+    DLQ_OUTPUT,
+    GROUPS_OUTPUT,
+    INGESTION_WARNINGS_OUTPUT,
+    REDIRECT_OUTPUT,
+} from '../../src/ingestion/common/outputs'
 import { IngestionOutputs } from '../../src/ingestion/outputs/ingestion-outputs'
 import { KafkaProducerWrapper } from '../../src/kafka/producer'
+import { ClickhouseGroupRepository } from '../../src/worker/ingestion/groups/repositories/clickhouse-group-repository'
 
 export function createTestIngestionOutputs(kafkaProducer: KafkaProducerWrapper) {
     return new IngestionOutputs({
@@ -18,5 +25,10 @@ export function createTestIngestionOutputs(kafkaProducer: KafkaProducerWrapper) 
         [INGESTION_WARNINGS_OUTPUT]: { topic: KAFKA_INGESTION_WARNINGS, producer: kafkaProducer },
         [DLQ_OUTPUT]: { topic: KAFKA_EVENTS_PLUGIN_INGESTION_DLQ, producer: kafkaProducer },
         [REDIRECT_OUTPUT]: { topic: '', producer: kafkaProducer },
+        [GROUPS_OUTPUT]: { topic: KAFKA_GROUPS, producer: kafkaProducer },
     })
+}
+
+export function createTestClickhouseGroupRepository(kafkaProducer: KafkaProducerWrapper) {
+    return new ClickhouseGroupRepository(kafkaProducer, KAFKA_GROUPS)
 }

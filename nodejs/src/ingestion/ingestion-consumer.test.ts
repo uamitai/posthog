@@ -14,7 +14,7 @@ import { createTeam, getFirstTeam, getTeam, resetTestDatabase } from '~/tests/he
 
 import { CookielessServerHashMode, Hub, PipelineEvent, Team } from '../../src/types'
 import { closeHub, createHub } from '../../src/utils/db/hub'
-import { createTestIngestionOutputs } from '../../tests/helpers/ingestion-outputs'
+import { createTestClickhouseGroupRepository, createTestIngestionOutputs } from '../../tests/helpers/ingestion-outputs'
 import { createHogTransformerService } from '../cdp/hog-transformations/hog-transformer.service'
 import { HogFunctionType } from '../cdp/types'
 import { PostgresUse } from '../utils/db/postgres'
@@ -109,6 +109,7 @@ describe('IngestionConsumer', () => {
                 ...hub,
                 kafkaMetricsProducer: hub.kafkaProducer,
                 outputs,
+                clickhouseGroupRepository: createTestClickhouseGroupRepository(hub.kafkaProducer),
                 hogTransformer: createHogTransformerService(hub, hub),
             },
             overrides

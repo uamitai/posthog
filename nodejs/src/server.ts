@@ -42,6 +42,7 @@ import {
 import { startEvaluationScheduler } from './evaluation-scheduler/evaluation-scheduler'
 import { INGESTION_OUTPUT_DEFINITIONS } from './ingestion/analytics/config/outputs'
 import { PRODUCER_CONFIG_MAP, ProducerName } from './ingestion/analytics/config/producers'
+import { GROUPS_OUTPUT } from './ingestion/common/outputs'
 import { CookielessManager } from './ingestion/cookieless/cookieless-manager'
 import { ErrorTrackingConsumer } from './ingestion/error-tracking/error-tracking-consumer'
 import { IngestionConsumer, IngestionConsumerDeps } from './ingestion/ingestion-consumer'
@@ -229,6 +230,7 @@ export class PluginServer {
             if (capabilities.ingestionV2Combined) {
                 // NOTE: This is for single process deployments like local dev and hobby - it runs all possible consumers
                 // in a single process. In production these are each separate Deployments of the standard ingestion consumer
+                const groupsOutput = ingestionOutputs!.resolve(GROUPS_OUTPUT)
                 const ingestionDeps: IngestionConsumerDeps = {
                     postgres: this.postgres!,
                     redisPool: this.redisPool!,
@@ -238,7 +240,7 @@ export class PluginServer {
                     teamManager,
                     groupTypeManager: ingestionServices!.groupTypeManager,
                     groupRepository: ingestionCdpServices!.groupRepository,
-                    clickhouseGroupRepository: ingestionServices!.clickhouseGroupRepository,
+                    clickhouseGroupRepository: new ClickhouseGroupRepository(groupsOutput.producer, groupsOutput.topic),
                     personRepository: ingestionCdpServices!.personRepository,
                     cookielessManager: this.cookielessManager!,
                     hogTransformer: createHogTransformerService(this.config, hogTransformerDeps!),
@@ -269,6 +271,7 @@ export class PluginServer {
                     })
                 }
             } else if (capabilities.ingestionV2) {
+                const groupsOutput = ingestionOutputs!.resolve(GROUPS_OUTPUT)
                 const ingestionDeps: IngestionConsumerDeps = {
                     postgres: this.postgres!,
                     redisPool: this.redisPool!,
@@ -278,7 +281,7 @@ export class PluginServer {
                     teamManager,
                     groupTypeManager: ingestionServices!.groupTypeManager,
                     groupRepository: ingestionCdpServices!.groupRepository,
-                    clickhouseGroupRepository: ingestionServices!.clickhouseGroupRepository,
+                    clickhouseGroupRepository: new ClickhouseGroupRepository(groupsOutput.producer, groupsOutput.topic),
                     personRepository: ingestionCdpServices!.personRepository,
                     cookielessManager: this.cookielessManager!,
                     hogTransformer: createHogTransformerService(this.config, hogTransformerDeps!),
@@ -636,7 +639,6 @@ export class PluginServer {
         groupRepository: PostgresGroupRepository
     ): {
         groupTypeManager: GroupTypeManager
-        clickhouseGroupRepository: ClickhouseGroupRepository
     } {
         logger.info('🤔', 'Connecting to cookieless Redis...')
         this.cookielessRedisPool = createRedisPoolFromConfig({
@@ -648,9 +650,8 @@ export class PluginServer {
 
         this.cookielessManager = new CookielessManager(this.config, this.cookielessRedisPool)
         const groupTypeManager = new GroupTypeManager(groupRepository, teamManager)
-        const clickhouseGroupRepository = new ClickhouseGroupRepository(this.kafkaProducer!)
 
-        return { groupTypeManager, clickhouseGroupRepository }
+        return { groupTypeManager }
     }
 
     private createCdpLogsServices(teamManager: TeamManager): { quotaLimiting: QuotaLimiting } {
