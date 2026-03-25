@@ -19,7 +19,7 @@ from structlog import get_logger
 from posthog.hogql.constants import LimitContext
 
 from posthog.clickhouse.client.limit import ConcurrencyLimitExceeded, limit_concurrency
-from posthog.clickhouse.query_tagging import Product, get_query_tags, tag_queries
+from posthog.clickhouse.query_tagging import Feature, Product, get_query_tags, tag_queries
 from posthog.cloud_utils import is_cloud
 from posthog.errors import CHQueryErrorTooManySimultaneousQueries
 from posthog.exceptions_capture import capture_exception
@@ -1181,7 +1181,7 @@ def sync_feature_flag_last_called(self: PushGatewayTask) -> None:
 
     start_time = timezone.now()
 
-    tag_queries(product=Product.FEATURE_FLAGS, name="sync_feature_flag_last_called")
+    tag_queries(product=Product.FEATURE_FLAGS, feature=Feature.QUERY, name="sync_feature_flag_last_called")
 
     # Create metrics gauges for this task run
     updated_count_gauge = Gauge(
