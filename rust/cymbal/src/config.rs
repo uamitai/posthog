@@ -218,8 +218,7 @@ fn default_maxmind_db_path() -> PathBuf {
 
 pub async fn get_aws_config(config: &Config) -> aws_sdk_s3::Config {
     // If we have a role ARN and token file, which are added to the container due to the SA annotation we use in prod
-    if std::env::var("AWS_ROLE_ARN").is_ok() && std::env::var("AWS_WEB_IDENTITY_TOKEN_FILE").is_ok()
-    {
+    if std::env::var("OBJECT_STORAGE_ACCESS_KEY_ID").is_err() {
         info!("AWS role and token file detected, config loaded from environment variables");
         // Use default aws config loading behaviour, which should pick up the role-based credentials. We
         // assume region and endpoint will be properly set due to SA annotation. Behaviour version will
