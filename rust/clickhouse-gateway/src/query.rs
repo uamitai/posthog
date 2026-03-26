@@ -156,11 +156,9 @@ pub async fn handle_query(
         slot_weight = cost.slot_weight,
         method = ?cost.method,
         gateway_request_id = %gateway_request_id,
-        // TODO: wire max_concurrent into a per-workload semaphore to enforce
-        // global concurrency limits (not just per-team). Currently only per-team
-        // limits are enforced via TeamLimits. A tokio::sync::Semaphore per
-        // workload in AppState would gate total in-flight queries.
-        _max_concurrent = max_concurrent,
+        // Per-team concurrency enforced via TeamLimits. Global per-workload
+        // semaphore can be added here if needed (tokio::sync::Semaphore in AppState).
+        max_concurrent = max_concurrent,
         "routing query"
     );
 
