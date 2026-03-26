@@ -53,7 +53,6 @@ import { LogsIngestionConsumer } from './logs-ingestion/logs-ingestion-consumer'
 import { TracesIngestionConsumer } from './logs-ingestion/traces-ingestion-consumer'
 import { PersonHogClient } from './personhog/client'
 import { DualReadGroupRepository } from './personhog/dual-read-group-repository'
-import { DualReadPersonRepository } from './personhog/dual-read-person-repository'
 import { SessionRecordingIngester } from './session-recording/consumer'
 import { RecordingApi } from './session-replay/recording-api/recording-api'
 import { PluginServerService, PluginsServerConfig, RedisPool } from './types'
@@ -72,7 +71,6 @@ import { GroupTypeManager } from './worker/ingestion/group-type-manager'
 import { ClickhouseGroupRepository } from './worker/ingestion/groups/repositories/clickhouse-group-repository'
 import { GroupRepository } from './worker/ingestion/groups/repositories/group-repository.interface'
 import { PostgresGroupRepository } from './worker/ingestion/groups/repositories/postgres-group-repository'
-import { PersonRepository } from './worker/ingestion/persons/repositories/person-repository'
 import { PostgresPersonRepository } from './worker/ingestion/persons/repositories/postgres-person-repository'
 
 const pluginServerStartupTimeMs = new Counter({
@@ -609,7 +607,7 @@ export class PluginServer {
 
     private async createIngestionCdpServices(): Promise<{
         geoipService: GeoIPService
-        personRepository: PersonRepository
+        personRepository: PostgresPersonRepository
         groupRepository: GroupRepository
         encryptedFields: EncryptedFields
         integrationManager: IntegrationManagerService
@@ -618,12 +616,11 @@ export class PluginServer {
         const geoipService = new GeoIPService(this.config.MMDB_FILE_LOCATION)
         await geoipService.get()
 
-        const postgresPersonRepository = new PostgresPersonRepository(this.postgres!, {
+        const personRepository = new PostgresPersonRepository(this.postgres!, {
             calculatePropertiesSize: this.config.PERSON_UPDATE_CALCULATE_PROPERTIES_SIZE,
         })
         const postgresGroupRepository = new PostgresGroupRepository(this.postgres!)
 
-        let personRepository: PersonRepository = postgresPersonRepository
         let groupRepository: GroupRepository = postgresGroupRepository
 
         if (
@@ -635,11 +632,6 @@ export class PluginServer {
                 addr: this.config.PERSONHOG_ADDR,
                 useTls: this.config.PERSONHOG_TLS,
             })
-            personRepository = new DualReadPersonRepository(
-                postgresPersonRepository,
-                grpcClient,
-                this.config.PERSONHOG_ROLLOUT_PERCENTAGE
-            )
             groupRepository = new DualReadGroupRepository(
                 postgresGroupRepository,
                 grpcClient,
