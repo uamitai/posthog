@@ -21,7 +21,8 @@ from posthog.clickhouse.workload import Workload
 from posthog.settings import data_stores
 from posthog.utils import patchable
 
-_INSERT_RE = re.compile(r"INSERT\s+INTO\s+(\S+)\s*\(([^)]+)\)\s*VALUES", re.IGNORECASE)
+# Use [^)]* with a length cap to prevent polynomial backtracking on adversarial input
+_INSERT_RE = re.compile(r"INSERT\s+INTO\s+(\S+)\s*\(([^)]{1,10000})\)\s*VALUES", re.IGNORECASE)
 
 
 class NodeRole(StrEnum):
