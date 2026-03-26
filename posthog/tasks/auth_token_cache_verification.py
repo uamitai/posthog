@@ -43,7 +43,7 @@ def verify_and_fix_auth_token_cache_task(self: PushGatewayTask) -> None:
 
     Uses a distributed lock to skip execution if a previous run is still in progress.
 
-    Metrics: posthog_auth_token_verify_stale_total{token_type="..."}
+    Metrics: posthog_tombstone_total{namespace="auth_token", component="auth_token_cache_verifier"}
     """
     if not settings.FLAGS_REDIS_URL:
         logger.info("FLAGS_REDIS_URL not set, skipping auth token cache verification")

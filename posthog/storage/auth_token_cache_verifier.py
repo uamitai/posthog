@@ -20,6 +20,7 @@ import structlog
 from prometheus_client import Counter
 
 from posthog.exceptions_capture import capture_exception
+from posthog.metrics import TOMBSTONE_COUNTER
 from posthog.models.organization import OrganizationMembership
 from posthog.models.personal_api_key import PersonalAPIKey, hash_key_value
 from posthog.models.project_secret_api_key import ProjectSecretAPIKey
@@ -27,12 +28,6 @@ from posthog.models.team.team import Team
 from posthog.storage.team_access_cache import TOKEN_CACHE_PREFIX
 
 logger = structlog.get_logger(__name__)
-
-AUTH_TOKEN_VERIFY_STALE_COUNTER = Counter(
-    "posthog_auth_token_verify_stale_total",
-    "Stale auth token cache entries deleted during verification",
-    labelnames=["token_type"],
-)
 
 AUTH_TOKEN_VERIFY_ERRORS_COUNTER = Counter(
     "posthog_auth_token_verify_errors_total",
@@ -363,7 +358,11 @@ def _normalize_optional_list(value: list | None) -> list[str] | None:
 def _record_stale(token_type: str, result: AuthTokenVerificationResult) -> None:
     result.stale_found += 1
     result.stale_by_type[token_type] = result.stale_by_type.get(token_type, 0) + 1
-    AUTH_TOKEN_VERIFY_STALE_COUNTER.labels(token_type=token_type).inc()
+    TOMBSTONE_COUNTER.labels(
+        namespace="auth_token",
+        operation=f"stale_{token_type}",
+        component="auth_token_cache_verifier",
+    ).inc()
 
 
 def _delete_stale_keys(
