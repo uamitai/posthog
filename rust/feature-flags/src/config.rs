@@ -444,6 +444,9 @@ pub struct Config {
     #[envconfig(from = "COOKIELESS_SALT_TTL_SECONDS", default = "345600")]
     pub cookieless_salt_ttl_seconds: u64,
 
+    #[envconfig(from = "COOKIELESS_REDIS_URL", default = "")]
+    pub cookieless_redis_url: String,
+
     #[envconfig(from = "COOKIELESS_REDIS_HOST", default = "localhost")]
     pub cookieless_redis_host: String,
 
@@ -797,6 +800,7 @@ impl Config {
             cookieless_force_stateless: false,
             cookieless_identifies_ttl_seconds: 345600,
             cookieless_salt_ttl_seconds: 345600,
+            cookieless_redis_url: "".to_string(),
             cookieless_redis_host: "localhost".to_string(),
             cookieless_redis_port: 6379,
             new_analytics_capture_endpoint: "/i/v0/e/".to_string(),
@@ -889,6 +893,10 @@ impl Config {
     }
 
     pub fn get_redis_cookieless_url(&self) -> String {
+        if !self.cookieless_redis_url.is_empty() {
+            return self.cookieless_redis_url.clone();
+        }
+
         format!(
             "redis://{}:{}",
             self.cookieless_redis_host, self.cookieless_redis_port
