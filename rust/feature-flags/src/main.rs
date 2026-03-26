@@ -13,6 +13,7 @@ use tracing_subscriber::fmt::format::FmtSpan;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Layer};
+use rustls::crypto::ring;
 
 use feature_flags::config::{Config, ThreadCounts};
 use feature_flags::rayon_dispatcher::RayonDispatcher;
@@ -151,6 +152,9 @@ async fn async_main(mut config: Config, rayon_dispatcher: RayonDispatcher) {
 }
 
 fn main() {
+    ring::default_provider()
+        .install_default()
+        .expect("failed to install rustls crypto provider");
     let config = Config::init_from_env().expect("Invalid configuration:");
 
     let threads = ThreadCounts::new(config.thread_pool_cores);

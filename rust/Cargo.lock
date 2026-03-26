@@ -1681,6 +1681,7 @@ dependencies = [
  "rdkafka",
  "redis",
  "reqwest 0.12.28",
+ "rustls 0.23.37",
  "serde",
  "serde_json",
  "serde_urlencoded",
@@ -3265,6 +3266,7 @@ dependencies = [
  "reqwest 0.12.28",
  "rstest",
  "rust_decimal",
+ "rustls 0.23.37",
  "semver",
  "serde",
  "serde-pickle",
@@ -7830,6 +7832,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "758025cb5fccfd3bc2fd74708fd4682be41d99e5dff73c377c0646c6012c73a4"
 dependencies = [
  "aws-lc-rs",
+ "log",
  "once_cell",
  "ring 0.17.14",
  "rustls-pki-types",

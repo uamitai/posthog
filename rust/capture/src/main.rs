@@ -11,6 +11,7 @@ use tracing_subscriber::fmt::format::FmtSpan;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Layer};
+use rustls::crypto::ring;
 
 use capture::config::Config;
 use capture::error_tracking_sampler;
@@ -46,6 +47,10 @@ fn init_tracer(sink_url: &str, sampling_rate: f64, service_name: &str) -> Tracer
 
 #[tokio::main]
 async fn main() {
+    ring::default_provider()
+        .install_default()
+        .expect("failed to install rustls crypto provider");
+
     let config = Config::init_from_env().expect("Invalid configuration:");
 
     // Start continuous profiling if enabled (keep _agent alive for the duration of the program)
