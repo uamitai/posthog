@@ -22,6 +22,8 @@ export const inlineEditAppsLogic = kea<inlineEditAppsLogicType>([
         enterEditMode: true,
         saveAndExitEditMode: true,
         toggleProduct: (productPath: string) => ({ productPath }),
+        setProduct: (productPath: string, enabled: boolean) => ({ productPath, enabled }),
+        setProducts: (productPaths: string[], enabled: boolean) => ({ productPaths, enabled }),
         setLocalToggles: (toggles: Record<string, boolean>) => ({ toggles }),
     }),
     reducers({
@@ -73,6 +75,29 @@ export const inlineEditAppsLogic = kea<inlineEditAppsLogicType>([
                 delete localToggles[productPath]
             } else {
                 localToggles[productPath] = newState
+            }
+            actions.setLocalToggles(localToggles)
+        },
+        setProduct: ({ productPath, enabled }) => {
+            const serverState = values.selectedPaths.has(productPath)
+
+            const localToggles = { ...values.localToggles }
+            if (enabled === serverState) {
+                delete localToggles[productPath]
+            } else {
+                localToggles[productPath] = enabled
+            }
+            actions.setLocalToggles(localToggles)
+        },
+        setProducts: ({ productPaths, enabled }) => {
+            const localToggles = { ...values.localToggles }
+            for (const productPath of productPaths) {
+                const serverState = values.selectedPaths.has(productPath)
+                if (enabled === serverState) {
+                    delete localToggles[productPath]
+                } else {
+                    localToggles[productPath] = enabled
+                }
             }
             actions.setLocalToggles(localToggles)
         },

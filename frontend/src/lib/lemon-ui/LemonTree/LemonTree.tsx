@@ -118,6 +118,8 @@ type LemonTreeBaseProps = Omit<HTMLAttributes<HTMLDivElement>, 'onDragEnd'> & {
     onItemNameChange?: (item: TreeDataItem, name: string) => void
     /** The function to call when the item is checked. */
     onItemChecked?: (id: string, checked: boolean, shift: boolean) => void
+    /** The function to call when a category checkbox is toggled (batch update). */
+    onCategoryChecked?: (childIds: string[], checked: boolean) => void
     /** Count of checked items */
     checkedItemCount?: number
     /** The render function for the item. */
@@ -213,6 +215,7 @@ const LemonTreeNode = forwardRef<HTMLDivElement, LemonTreeNodeProps>(
             itemContextMenu,
             selectMode = 'default',
             onItemChecked,
+            onCategoryChecked,
             isDragging,
             checkedItemCount,
             setFocusToElementFromId,
@@ -275,8 +278,33 @@ const LemonTreeNode = forwardRef<HTMLDivElement, LemonTreeNodeProps>(
                         if (size !== 'default') {
                             return null
                         }
+
+                        const childIds: string[] | undefined = item.record?.childIds
+                        const showCategoryCheckbox =
+                            selectMode === 'multi' && childIds && childIds.length > 0 && onCategoryChecked
+
+                        // Compute checked state from children
+                        let categoryChecked: boolean | 'indeterminate' = false
+                        if (showCategoryCheckbox) {
+                            const siblings = data.filter((d) => childIds.includes(d.id))
+                            const checkedCount = siblings.filter((d) => d.checked === true).length
+                            if (checkedCount === siblings.length) {
+                                categoryChecked = true
+                            } else if (checkedCount > 0) {
+                                categoryChecked = 'indeterminate'
+                            }
+                        }
+
                         return (
-                            <div key={item.id} className="not-first:mt-3 py-1 px-2 flex items-center">
+                            <div key={item.id} className="not-first:mt-3 py-1 pr-2 pl-0 flex items-center gap-1">
+                                {showCategoryCheckbox && (
+                                    <TreeNodeDisplayCheckbox
+                                        item={{ ...item, checked: categoryChecked }}
+                                        handleCheckedChange={(checked) => {
+                                            onCategoryChecked(childIds, checked)
+                                        }}
+                                    />
+                                )}
                                 <span className="text-xs font-semibold text-tertiary">{item.displayName}</span>
                             </div>
                         )
@@ -551,6 +579,7 @@ const LemonTreeNode = forwardRef<HTMLDivElement, LemonTreeNodeProps>(
                                             itemContextMenu={itemContextMenu}
                                             selectMode={selectMode}
                                             onItemChecked={onItemChecked}
+                                            onCategoryChecked={onCategoryChecked}
                                             isDragging={isDragging}
                                             checkedItemCount={checkedItemCount}
                                             isItemEditing={isItemEditing}

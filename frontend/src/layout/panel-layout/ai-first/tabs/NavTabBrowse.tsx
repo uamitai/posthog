@@ -190,7 +190,7 @@ export function NavTabBrowse(): JSX.Element {
     const { recentItems, recentItemsLoading } = useValues(navRecentsLogic)
     const { loadRecentItems } = useActions(navRecentsLogic)
     const { isEditMode, checkedItems } = useValues(inlineEditAppsLogic)
-    const { enterEditMode, saveAndExitEditMode, toggleProduct } = useActions(inlineEditAppsLogic)
+    const { enterEditMode, saveAndExitEditMode, setProduct, setProducts } = useActions(inlineEditAppsLogic)
     const currentPath = removeProjectIdIfPresent(pathname)
 
     function handlePanelTriggerClick(item: PanelLayoutNavIdentifier): void {
@@ -417,12 +417,12 @@ export function NavTabBrowse(): JSX.Element {
                                     }
                                 }}
                                 data-attr="nav-apps-edit-button"
-                                className="absolute right-1 top-0 bottom-0 my-auto rounded-[var(--radius)] z-5"
+                                className="absolute right-1 top-0 bottom-0 my-auto rounded-[var(--radius)] z-5 starting:opacity-0 opacity-100 motion-safe:transition-opacity motion-safe:duration-150 motion-safe:delay-300"
                             >
                                 {isEditMode ? (
                                     <IconCheck className="size-3 text-primary" />
                                 ) : (
-                                    <IconPencil className="size-3 text-secondary" />
+                                    <IconPencil className="size-3 text-tertiary/80 group-hover/button-primitive:text-primary" />
                                 )}
                             </ButtonPrimitive>
                         )}
@@ -437,10 +437,18 @@ export function NavTabBrowse(): JSX.Element {
                                 checkedItemsOverride={isEditMode ? checkedItems : undefined}
                                 onItemCheckedOverride={
                                     isEditMode
-                                        ? (id) => {
+                                        ? (id, checked) => {
                                               // Tree item IDs for products:// are "products/{path}"
                                               const productPath = id.replace(/^products\//, '')
-                                              toggleProduct(productPath)
+                                              setProduct(productPath, checked)
+                                          }
+                                        : undefined
+                                }
+                                onCategoryCheckedOverride={
+                                    isEditMode
+                                        ? (childIds, checked) => {
+                                              const productPaths = childIds.map((id) => id.replace(/^products\//, ''))
+                                              setProducts(productPaths, checked)
                                           }
                                         : undefined
                                 }

@@ -64,6 +64,8 @@ export interface ProjectTreeProps {
     checkedItemsOverride?: Record<string, boolean>
     /** Override the onItemChecked handler from the internal logic */
     onItemCheckedOverride?: (id: string, checked: boolean) => void
+    /** Handler for when a category checkbox is toggled (batch update of all children). */
+    onCategoryCheckedOverride?: (childIds: string[], checked: boolean) => void
 }
 
 export const PROJECT_TREE_KEY = 'project-tree'
@@ -127,6 +129,7 @@ export function ProjectTree({
     selectModeOverride,
     checkedItemsOverride,
     onItemCheckedOverride,
+    onCategoryCheckedOverride,
 }: ProjectTreeProps): JSX.Element {
     const [uniqueKey] = useState(() => `project-tree-${counter++}`)
     const { viableItems } = useValues(projectTreeDataLogic)
@@ -341,6 +344,7 @@ export function ProjectTree({
             isItemActive={isItemActive}
             size={treeSize}
             onItemChecked={onItemChecked}
+            onCategoryChecked={onCategoryCheckedOverride}
             checkedItemCount={checkedItemCountNumeric}
             disableScroll={onlyTree ? true : false}
             onItemClick={(item, event) => {

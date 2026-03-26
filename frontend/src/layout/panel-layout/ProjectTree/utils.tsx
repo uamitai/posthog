@@ -365,6 +365,20 @@ export function convertFileSystemEntryToTreeDataItem({
     }
 
     if (rootNodes.find((node) => node.record?.category)) {
+        // First pass: collect child IDs per category
+        const categoryChildIds: Record<string, string[]> = {}
+        let currentCategory: string | null = null
+        for (const node of rootNodes) {
+            if (node.record?.category) {
+                currentCategory = node.record.category
+                if (!categoryChildIds[currentCategory]) {
+                    categoryChildIds[currentCategory] = []
+                }
+                categoryChildIds[currentCategory].push(node.id)
+            }
+        }
+
+        // Second pass: build nodes with category headers that know their children
         const newRootNodes: TreeDataItem[] = []
         let lastCategory: string | null = null
         for (const node of rootNodes) {
@@ -374,6 +388,7 @@ export function convertFileSystemEntryToTreeDataItem({
                     name: node.record.category,
                     displayName: <>{node.record.category}</>,
                     type: 'category',
+                    record: { childIds: categoryChildIds[node.record.category] },
                 })
                 lastCategory = node.record.category
             }
